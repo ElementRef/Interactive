@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>First Three.js Project</title>
+  </head>
+  <body>
+    <canvas class="webgl"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three';
+      console.log('index.html > THREE:', THREE);
+      /**
+       * 渲染需要 4 个东西：
+       * - Scene    场景
+       * - Objects  物体（Mesh：Geometry 形状 + Material 材质）
+       * - Camera   视角
+       * - Renderer 渲染器
+       */
+      const scene = new THREE.Scene();
+      // 物体
+      const boxGeometry = new THREE.BoxGeometry(1, 1, 1); // 形状
+      const boxMaterial = new THREE.MeshBasicMaterial({
+        color: 'red',
+        /**
+         * 可以添加线框来帮助 debug
+         * 物体表面被分割为了三角形
+         * wireframe: true
+         */
+        wireframe: false
+      }); // 材质
+      const boxMesh = new THREE.Mesh(boxGeometry, boxMaterial);
+      scene.add(boxMesh);
+      // 透视相机（物体近大远小）
+      const cameraSize = {
+        width: 800,
+        height: 600
+      };
+      const camera = new THREE.PerspectiveCamera(
+        // 定义相机的视野（垂直）范围
+        75,
+        // 定义相机的视野宽高比
+        cameraSize.width / cameraSize.height
+      );
+      /**
+       * 使用 position、rotation、scale 可以改变物体的位置
+       * 所以，可以把物体前移或相机后移
+       */
+      camera.position.x = 1; // X 轴正数表示，将相机向 右 移
+      camera.position.y = 1; // Y 轴正数表示，将相机向 上 移
+      camera.position.z = 3; // Z 轴正数表示，将相机向 后 移
+      scene.add(camera);
+      // 创建渲染器
+      const canvas = document.querySelector('canvas.webgl');
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      // canvas 的 CSS 尺寸被设置为 cameraSize
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      /**
+       * 渲染 scene，此时 canvas 漆黑一片
+       * 默认，所有东西都在原点 (0, 0, 0)
+       * 此时，相机在物体内部（在一个点）
+       * 所以，什么都看不到
+       * 所以，我们设置了 camera.position.z
+       */
+      renderer.render(scene, camera);
+    </script>
+  </body>
+</html>
