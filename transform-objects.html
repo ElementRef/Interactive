@@ -1,0 +1,176 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transform Objects | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      const scene = new THREE.Scene();
+      const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+      const boxMaterial = new THREE.MeshBasicMaterial({
+        color: 'red'
+      });
+      const boxMesh = new THREE.Mesh(boxGeometry, boxMaterial);
+      /**
+       * 有 4 个属性可以用来移动物体：
+       * - position
+       * - scale
+       * - rotation
+       * - quaternion
+       * ------------
+       * 所有继承自 Object3D 的类都有这些属性
+       * 例如 PerspectiveCamera、Mesh
+       * ----------------------------
+       * 这些属性都会被编译为「矩阵变换」
+       * 在 GAMES101 中，有几个矩阵课时
+       * ------------------------------
+       * Three.js 默认 X 向右、Y 向上、Z 垂直于屏幕
+       * 实际场景中的移动方向取决于相机朝向等因素
+       * ----------------------------------------
+       * position 对象继承自 Vector3（三维向量）
+       * Vector3 用来在空间中定位物体
+       * Three.js 支持 Vector2/3/4
+       * -------------------------
+       * https://threejs.org/docs/#Vector3
+       * 除了 x、y、z，还有一大堆方法
+       */
+      boxMesh.position.x = 0.7;
+      boxMesh.position.y = -0.6;
+      boxMesh.position.z = 1;
+      scene.add(boxMesh);
+      /**
+       * 计算从 (0, 0, 0) 到 (x, y, z) 的欧几里德长度（直线长度）
+       * 物体离中心点越远，值越大
+       */
+      console.log(
+        'transform-objects.html > boxMesh.position.length():',
+        boxMesh.position.length() // 1.3601470508735443
+      );
+      /**
+       * 归一化：将向量长度缩减到 1
+       * 此时，boxMesh.position.length() 为 1
+       */
+      boxMesh.position.normalize();
+      // 和之前单独设置 x、y、z 效果一样
+      boxMesh.position.set(0.7, -0.6, 1);
+      /**
+       * 默认值都为 1
+       * boxMesh.scale.x = 2;
+       * boxMesh.scale.y = 0.4;
+       * boxMesh.scale.z = 0.5;
+       */
+      boxMesh.scale.set(2, 0.4, 0.5);
+      /**
+       * rotation 和 quaternion 都可以用来旋转
+       * 改变一个，另一个会自动更新
+       * --------------------------
+       * rotation 是欧拉角，单位是弧度
+       * ----------------------
+       * 旋转是相对于物体自身的
+       * 而非相对于默认坐标轴
+       * --------------------
+       * 当进行大量旋转时，可能会遇到
+       * 在某个轴上的旋转失效的情况（GimbalLock）
+       * 可以尝试调整旋转顺序（xyz -> yxz）
+       * boxMesh.rotation.reorder(...)
+       * 一定要先 reorder 再旋转
+       * -----------------------
+       * rotation 会因为旋转顺序的原因导致 GimbalLock
+       * 所以才有了 quaternion，但 quaternion 更 mathematical
+       * 94 说，quaternion 通过一些数学方法表示旋转
+       * 缺点是，不直观，很难想象和理解
+       */
+      boxMesh.rotation.reorder('YXZ');
+      boxMesh.rotation.x = Math.PI / 4;
+      boxMesh.rotation.y = Math.PI / 4;
+      /**
+       * 放前放后，效果一样
+       * boxMesh.position.x = 0.7;
+       * boxMesh.position.y = -0.6;
+       * boxMesh.position.z = 1;
+       */
+      const cameraSize = {
+        width: 800,
+        height: 600
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height
+      );
+      camera.position.z = 3;
+      /**
+       * AxesHelper 轴线辅助工具
+       * 为了 AxesHelper 放便观测，修改相机位置
+       * 否则，蓝色坐标轴（Z 轴）看起来为一个点
+       * --------------------------------------
+       * 入参 2 会改变坐标轴长度，可不传值
+       */
+      const axesHelper = new THREE.AxesHelper(2);
+      scene.add(axesHelper);
+      camera.position.x = 0.5;
+      camera.position.y = 0.5;
+      /**
+       * camera.lookAt(Vector3);
+       * 将相机对准一个三维向量
+       * ----------------------
+       * 默认，相机沿着自身局部坐标系的 -Z 轴观察
+       * 视频里，camera.lookAt(new THREE.Vector3(0, 0, 0))
+       * 前后一致的原因是，在讲完 AxesHelper 之后
+       * camera.position.x = 0.5;
+       * camera.position.y = 0.5;
+       * 被删除掉了
+       * ----------
+       * 调用 camera.lookAt 时
+       * 相机会根据目标位置，调整旋转角度
+       * 此时相机不再沿着世界坐标系的 -Z 轴观察
+       * 而是朝向 new THREE.Vector3(0, 0, 0)
+       * -----------------------------------
+       * 相机的位置和相机的朝向是两个独立的概念
+       * 移动相机不会自动改变它的观察方向
+       * --------------------------------
+       * 为了和视频效果一致，这里重新调用
+       * camera.position.set(0, 0, 3)
+       */
+      camera.position.set(0, 0, 3);
+      camera.lookAt(boxMesh.position);
+      scene.add(camera);
+      /**
+       * 计算从给定向量 camera.position 到此实例 boxMesh 的距离
+       * 得到物体和相机之间的距离
+       */
+      console.log(
+        'transform-objects.html > boxMesh.position.distanceTo(camera.position):',
+        boxMesh.position.distanceTo(camera.position) // 2.202271554554524
+      );
+      /**
+       * 放到 scene.add 后面
+       * 效果也一样
+       * boxMesh.position.x = 0.7;
+       * boxMesh.position.y = -0.6;
+       * boxMesh.position.z = 1;
+       */
+      const canvas = document.querySelector('canvas.webgl');
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      /**
+       * 放到 renderer.setSize 后面
+       * 效果也一样
+       * boxMesh.position.x = 0.7;
+       * boxMesh.position.y = -0.6;
+       * boxMesh.position.z = 1;
+       */
+      renderer.render(scene, camera);
+      /**
+       * 放到 renderer.render 后面
+       * 渲染已经完成，就不可以了
+       * boxMesh.position.x = 0.7;
+       * boxMesh.position.y = -0.6;
+       * boxMesh.position.z = 1;
+       */
+    </script>
+  </body>
+</html>

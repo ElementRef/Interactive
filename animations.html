@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Animations | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      const scene = new THREE.Scene();
+      const boxMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ color: 'red' })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: 800,
+        height: 600
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const canvas = document.querySelector('canvas.webgl');
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      /**
+       * Three.js 中的动画就像定格动画（StopMotion）
+       * 移动物体 -> 拍照 -> 移动物体 -> 拍照...
+       * 60FPS 就是每秒拍摄 60 张图片
+       * ----------------------------
+       * 我们需要一个动画函数
+       * 在函数内部完成渲染
+       * 通过 rAF 调用函数
+       */
+      const tickOne = () => {
+        /**
+         * 在不同的刷新率的设备上
+         * 动画速度不同
+         */
+        boxMesh.rotation.y += 0.01;
+        renderer.render(scene, camera); // 重新渲染
+        window.requestAnimationFrame(tickOne);
+      };
+      // tickOne();
+      let time = Date.now();
+      const tickTwo = () => {
+        const currentTime = Date.now();
+        const diffTime = currentTime - time;
+        time = currentTime;
+        /**
+         * 此时，不同刷新率的设备
+         * 动画速率相同
+         * ------------
+         * 因为高刷导致 diffTime 变小
+         * 同时 tickTwo 执行频率变高
+         */
+        boxMesh.rotation.y += 0.001 * diffTime;
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tickTwo);
+      };
+      // tickTwo();
+      const clock = new THREE.Clock();
+      const tickThree = () => {
+        /**
+         * Three.js 提供了一个 Clock 工具
+         * 经过了多少时间，从 0 开始计算，单位：秒
+         * This module has been deprecated.
+         * Please use THREE.Timer instead.
+         */
+        const elapsedTime = clock.getElapsedTime();
+        // 物体和相机一起移动
+        boxMesh.rotation.x = Math.cos(elapsedTime);
+        camera.position.x = Math.sin(elapsedTime);
+        camera.lookAt(boxMesh.position);
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tickThree);
+      };
+      tickThree();
+    </script>
+  </body>
+</html>

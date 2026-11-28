@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transform Objects Group | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      const scene = new THREE.Scene();
+      /**
+       * Group 就像一个机器（分组）
+       * 可以往里边塞各种零件（Mesh）
+       */
+      const group = new THREE.Group();
+      group.position.y = -1;
+      group.rotation.y = Math.PI / 4;
+      group.scale.y = 1.5;
+      scene.add(group);
+      const cubeOne = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ color: 0xff0000 })
+      );
+      group.add(cubeOne);
+      const cubeTwo = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ color: 0x00ff00 })
+      );
+      cubeTwo.position.x = -2;
+      group.add(cubeTwo);
+      const cubeThree = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ color: 0x0000ff })
+      );
+      cubeThree.position.x = 2;
+      group.add(cubeThree);
+      const cameraSize = {
+        width: 800,
+        height: 600
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height
+      );
+      camera.position.z = 3;
+      const axesHelper = new THREE.AxesHelper(2);
+      scene.add(axesHelper);
+      scene.add(camera);
+      const canvas = document.querySelector('canvas.webgl');
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      renderer.render(scene, camera);
+    </script>
+  </body>
+</html>
