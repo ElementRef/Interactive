@@ -1,0 +1,85 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Creating the Geometry 2 | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const geometry = new THREE.BufferGeometry();
+      // 准备创建 50 个三角形
+      const count = 50;
+      // 每个三角形由三个顶点，每个顶点的坐标由三个值
+      const positionsArray = new Float32Array(count * 3 * 3);
+      for (let index = 0; index < count * 3 * 3; index++) {
+        positionsArray[index] = (Math.random() - 0.5) * 4;
+      }
+      const positionsAttribute = new THREE.BufferAttribute(positionsArray, 3);
+      geometry.setAttribute('position', positionsAttribute);
+      const boxMesh = new THREE.Mesh(
+        geometry,
+        new THREE.MeshBasicMaterial({
+          color: 'red',
+          wireframe: true // 通过 wireframe 能让我们看到组成每个面的三角形
+        })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      window.addEventListener('dblclick', () => {
+        try {
+          if (!document.fullscreenElement) {
+            canvas.requestFullscreen();
+          } else {
+            document.exitFullscreen();
+          }
+        } catch {}
+      });
+      const tick = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+      /**
+       * https://threejs.org/docs/#BufferGeometry.index
+       * 构成物体的多个三角形
+       * 有时会共享一个顶点
+       * ------------------
+       * 如果我们能指明哪些几何结构共享哪个顶点
+       * 需要传给 GPU 的顶点数据信息就减少了
+       * -----------------------------------
+       * BufferGeometry.index 就是用来做这个的
+       * 但作者只是提了一嘴
+       */
+    </script>
+  </body>
+</html>

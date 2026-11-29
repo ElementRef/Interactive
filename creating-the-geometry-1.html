@@ -1,0 +1,87 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Creating the Geometry 1 | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      /**
+       * 这里使用 Float32Array 创建 Geometry
+       * * Float32Array 是 TypedArray
+       * * 只能存储 Float32 数据
+       * * 长度 length 固定
+       * * 容被计算机处理
+       */
+      const positionsArray = new Float32Array([
+        // 顶点 0
+        0, 0, 0,
+        // 顶点 1
+        0, 1, 0,
+        // 顶点 2
+        1, 0, 0
+      ]);
+      // 这里的 3 表示，每个顶点（Vertex）包含 3 个数值，也就是 3 个分量
+      const positionsAttribute = new THREE.BufferAttribute(positionsArray, 3);
+      const geometry = new THREE.BufferGeometry();
+      /**
+       * 这里的 position 属性名不是随便写的
+       * 着色器 Shaders 会使用属性名为 position 的属性值
+       */
+      geometry.setAttribute('position', positionsAttribute);
+      const boxMesh = new THREE.Mesh(
+        geometry,
+        new THREE.MeshBasicMaterial({
+          color: 'red',
+          wireframe: true // 通过 wireframe 能让我们看到组成每个面的三角形
+        })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      window.addEventListener('dblclick', () => {
+        try {
+          if (!document.fullscreenElement) {
+            canvas.requestFullscreen();
+          } else {
+            document.exitFullscreen();
+          }
+        } catch {}
+      });
+      const tick = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>
