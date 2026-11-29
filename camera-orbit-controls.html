@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Camera Orbit Controls | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const boxMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1, 5, 5, 5),
+        new THREE.MeshBasicMaterial({ color: 'red' })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: 800,
+        height: 600
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      /**
+       * 按住鼠标左键，可以查看物体表面
+       * 按住 ⌘ + 左键，可以拖动物体
+       * 按住 ⌘ + 滚轮，可以缩放物体
+       */
+      const controls = new OrbitControls(camera, canvas);
+      /**
+       * 开启阻尼效果
+       * 为了在鼠标停止动作之后，有一个减速 / 惯性效果
+       * 需要在 tick 中调用 controls.update();
+       */
+      controls.enableDamping = true;
+      /**
+       * 默认值，controls.target.set(0, 0, 0);
+       * 这里的 controls.target.y = 2;
+       * 改变了 OrbitControls 的观察目标点（Target）在世界坐标系中的 Y 坐标
+       * 它不是移动相机，而是改变相机围绕哪个位置旋转、观察哪个位置
+       * ----------------------------------------------------------
+       * 观察目标从 (0, 0, 0) 变为 (0, 2, 0)
+       * 相机将朝向 (0, 2, 0)，而不是原点
+       * --------------------------------
+       * controls.target.y = 2 和 camera.lookAt(0, 2, 0) 不完全一样
+       * camera.lookAt(0, 2, 0) 直接修改相机朝向，不修改相机位置
+       * controls.target.y = 2 在后续交互中，会持续接管相机
+       * --------------------------
+       * 两者可以产生相同的初始朝向
+       * 但不能在 OrbitControls 工作期间简单互换
+       */
+      // controls.target.y = 2;
+      // controls.update();
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      const tick = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PerspectiveCamera | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      const scene = new THREE.Scene();
+      const boxMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1, 5, 5, 5),
+        new THREE.MeshBasicMaterial({ color: 'red' })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: 800,
+        height: 600
+      };
+      /**
+       * Camera 是一个抽象类，所以不应该直接使用
+       * 其他类型的 Camera 会继承这个抽象类
+       * ----------------------------------
+       *        ArrayCamera 使用多个相机，以不同视角渲染同一场景
+       *                    比如制作多人游戏，屏幕上显示多人视角
+       *       StereoCamera 使用两个相机来模拟人眼，实现深度效果
+       *                    比如 VR 头戴设备、3D 眼镜（红蓝眼镜）
+       *         CubeCamera 做 6 个方向（前后、左右、上下）的渲染
+       *                    可以用来渲染环境（Surrounding）贴图
+       * OrthographicCamera 正交相机，没有近大远小的效果
+       *                    比如 RTS 游戏
+       *  PerspectiveCamera 透视相机，近大远小
+       */
+      const camera = new THREE.PerspectiveCamera(
+        /**
+         * 垂直（上下）视角角度
+         * 视角越大，看到的东西越多
+         * 透视相机为了能看到更多东西
+         * 物体会离相机越远，物体会变小
+         * 建议保持在 45-75 度之间
+         */
+        75,
+        cameraSize.width / cameraSize.height, // 宽高比
+        /**
+         * 这两个参数决定了相机
+         * 能看多近，能看多远
+         * ------------------
+         * 如果一个物体，一部分在这个范围内，另一部分在这个范围外
+         * 我们只能看到范围内的物体的那一部分
+         * 我们可以将远距参数设置为 camera.position.length()
+         * 就能看到，物体的一部分不可见了
+         * ------------------------------
+         * 为了能看到所有的物体
+         * 你可能会设置 (0.0001, 9999999)
+         * 这会导致 z-flighting 问题出现
+         * -----------------------------
+         * z-flighting 问题：
+         * 两个或多个表面在 3D 场景中几乎处于同一深度位置
+         * GPU 无法稳定判断哪个表面应该显示在前面
+         * 导致画面出现闪烁、条纹、斑块或表面交替覆盖的现象
+         * https://x.com/Snapman_I_Am/status/800567120765616128
+         * https://x.com/FreyaHolmer/status/799602767081848832
+         * ---------------------------------------------------
+         * 相机的深度范围越大
+         * 深度缓冲区通常越难区分距离较远、彼此接近的表面
+         * const planeA = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: 'red' }));
+         * const planeB = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: 'red' }));
+         * scene.add(planeA, planeB);
+         * 两个平面处于相同位置
+         * 于是出现深度冲突
+         * ----------------
+         * 近距参数和远距参数不仅决定哪些物体可见
+         * 还会影响深度缓冲区（DepthBuffer）的精度分配
+         * 深度缓冲区通常使用有限精度存储每个像素的深度值
+         * 透视投影会把相机空间中的深度经过非线性变换，映射到深度缓冲区
+         * ------------------------------------------------------------
+         * 距离相机越远，两个表面即使在实际空间中存在微小距离差
+         * 它们映射到深度缓冲区后的值也越容易相同或难以区分
+         * 所以，(0.0001, 9999999) 会导致远处精度更差
+         * ------------------------------------------
+         * 当 near 接近 0 时，深度精度会急剧恶化
+         * 增大 far 也会损失精度，但通常没有将 near 压得过小那么严重
+         * ---------------------------------------------------------
+         * 所以，为了避免 z-flighting：
+         * - 尽可能增大 near，但不能裁掉需要显示的近处物体
+         * - 尽可能减小 far，但不能裁掉需要显示的远处物体
+         * - 避免两个表面共面或几乎共面
+         * - 分区渲染或 reversed-Z 技术
+         * ----------------------------
+         * z-flighting 并非 PerspectiveCamera 独有
+         * OrthographicCamera 同样存在
+         */
+        1, // 近距参数，比近距更近的物体不会显示
+        1000 // 远距参数，比远距更远的物体不会显示
+      );
+      camera.position.x = 2;
+      camera.position.y = 2;
+      camera.position.z = 2;
+      camera.lookAt(boxMesh.position);
+      scene.add(camera);
+      const canvas = document.querySelector('canvas.webgl');
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      const clock = new THREE.Clock();
+      const tick = () => {
+        const elapsedTime = clock.getElapsedTime();
+        boxMesh.rotation.y = elapsedTime;
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

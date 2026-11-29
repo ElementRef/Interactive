@@ -1,0 +1,67 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Camera Custom Controls | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      const canvas = document.querySelector('canvas.webgl');
+      const { x: canvasX, y: canvasY } = canvas.getBoundingClientRect();
+      const cursor = {
+        x: 0,
+        y: 0
+      };
+      window.addEventListener('pointermove', ({ clientX, clientY, target }) => {
+        if (!canvas.contains(target)) return;
+        const x =
+          (clientX - (canvasX + canvas.clientWidth / 2)) / canvas.clientWidth;
+        // 这里取负，是因为 DOM 的坐标系和 Three.js 的坐标系是不同的
+        const y =
+          -(clientY - (canvasY + canvas.clientHeight / 2)) /
+          canvas.clientHeight;
+        cursor.x = x;
+        cursor.y = y;
+      });
+      const scene = new THREE.Scene();
+      const boxMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1, 5, 5, 5),
+        new THREE.MeshBasicMaterial({ color: 'red' })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: 800,
+        height: 600
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      scene.add(camera);
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      const tick = () => {
+        // 此时，相机位置是跟随光标走的
+        // camera.position.x = cursor.x * 8;
+        // camera.position.y = cursor.y * 8;
+        // camera.position.z = 3;
+        /**
+         * 为了能让相机看到物体背面
+         * 需要相机以球的运动轨迹运动
+         */
+        camera.position.x = Math.sin(cursor.x * Math.PI * 2) * 3;
+        camera.position.y = cursor.y * 5;
+        camera.position.z = Math.cos(cursor.x * Math.PI * 2) * 3;
+        camera.lookAt(boxMesh.position);
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>
