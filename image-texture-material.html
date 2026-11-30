@@ -1,0 +1,115 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Image -> Texture -> Material | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      /**
+       * 纹理（Textures）是覆盖在物体表面的图片
+       * 纹理有很多种，在物体表面有不同的效果
+       * ------------------------------------
+       * COLOR / ALBEDO Textures
+       * 决定物体“是什么颜色”
+       * 例如砖块是红色还是灰色
+       * 它不负责表现真实的明暗起伏
+       * --------------------------
+       * ALPHA Textures
+       * 决定哪些位置透明、哪些位置不透明
+       * 常见约定是白色不透明、黑色透明
+       * 但具体取决于材质和纹理的使用方式
+       * --------------------------------
+       * HEIGHT / DISPLACEMENT Textures
+       * 通过高度数据移动网格顶点
+       * 相比法线贴图，它可以形成真实轮廓变化
+       * 但需要足够的细分几何体
+       * ----------------------
+       * NORMAL Textures
+       * 不移动顶点，只改变光照计算所使用的法线
+       * 因此可以低成本地模拟大量细节
+       * ----------------------------
+       * AMBIENT OCCLUSION Textures
+       * 加强缝隙、角落和接触区域的暗部
+       * 让物体看起来更有深度
+       * 它不是完整的实时阴影
+       * --------------------
+       * MATELNESS Textures
+       * 通常黑色代表非金属，白色代表金属，灰色代表中间值
+       * 它决定材质采用金属还是非金属的反射模型
+       * --------------------------------------
+       * ROUGHNESS Textures
+       * 通常黑色代表光滑，白色代表粗糙
+       * 越光滑，高光通常越集中、反射越清晰
+       * 越粗糙，反射越模糊
+       * ...
+       * 这些 Textures 遵循 PBR 原则：
+       * - 基于物理的渲染（使用贴近生活的算法）
+       * - 根据金属感和粗糙度，调整纹理光照，获得逼真效果
+       * - UnrealEngine、Unity、Blender 等都遵循 PBR 原则
+       * ------------------------------------------------
+       * 作者推荐了两篇文章，但是作者表示，我也理解不了，了解就好：
+       * https://marmoset.co/posts/basic-theory-of-physically-based-rendering
+       * https://marmoset.co/posts/physically-based-rendering-and-you-can-too
+       */
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const image = new Image();
+      const texture = new THREE.Texture(image);
+      image.onload = () => {
+        // 要在 Three.js 中使用图片，需要将其转换为纹理
+        texture.needsUpdate = true;
+      };
+      image.src = './static/textures/door/color.jpg';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const boxMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1, 5, 5, 5),
+        // Image - Texture - Material
+        new THREE.MeshBasicMaterial({ map: texture })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      window.addEventListener('dblclick', () => {
+        try {
+          if (!document.fullscreenElement) {
+            canvas.requestFullscreen();
+          } else {
+            document.exitFullscreen();
+          }
+        } catch {}
+      });
+      const tick = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

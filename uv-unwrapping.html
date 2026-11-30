@@ -1,0 +1,91 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UV Unwrapping | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const loadingManager = new THREE.LoadingManager();
+      const textureLoader = new THREE.TextureLoader(loadingManager);
+      const colorTexture = textureLoader.load(
+        './static/textures/door/color.jpg'
+      );
+      /**
+       * 纹理是如何贴在物体上的
+       * UV Unwrapping 就像是「展开一个糖纸 / 折纸」
+       * Geometry 的每个顶点都在「所在平面」上，有个二维坐标
+       * ---------------------------------------------------
+       * 我们可以通过 geometry.attributes.uv 获取 UV 坐标
+       * 之前在 BufferGeometry 通过 setAttribute 来绘制形状
+       * --------------------------------------------------
+       * new THREE.BoxGeometry(1, 1, 1, 5, 5, 5)，UV 坐标是 Float32Array(432)
+       * new THREE.BoxGeometry(1, 1, 1)，UV 坐标是 Float32Array(48)
+       * 这些 UV 坐标可以帮助 Texture 贴到物体表面
+       * 或者说，Texture 是根据 UV 坐标贴的
+       * ----------------------------------
+       * 内置的 Geometry 的 UV 坐标是 Three.js 生成的
+       * 如果要自己生成 Geometry，需要明确 UV 坐标
+       * 不过 3D 软件大多提供 UV Unwrapping 功能
+       */
+      const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
+      console.log(
+        'uv-unwrapping.html > boxGeometry.attributes:',
+        boxGeometry.attributes
+      );
+      // new THREE.ConeGeometry(1, 1, 32), // 圆锥
+      // new THREE.SphereGeometry(1, 32, 32), // 球体
+      // new THREE.TorusGeometry(1, 0.35, 32, 100), // 甜甜圈
+      const boxMesh = new THREE.Mesh(
+        boxGeometry,
+        new THREE.MeshBasicMaterial({ map: colorTexture })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      window.addEventListener('dblclick', () => {
+        try {
+          if (!document.fullscreenElement) {
+            canvas.requestFullscreen();
+          } else {
+            document.exitFullscreen();
+          }
+        } catch {}
+      });
+      const tick = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

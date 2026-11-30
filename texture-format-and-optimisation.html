@@ -1,0 +1,122 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Texture Format and Optimisation | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const loadingManager = new THREE.LoadingManager();
+      const textureLoader = new THREE.TextureLoader(loadingManager);
+      /**
+       * Mipmapping 是计算机图形学中用于改善纹理缩小显示效果的一种技术
+       * 提前生成一系列逐渐缩小的纹理
+       * 让 GPU 根据纹理在屏幕上的实际大小
+       * 选择合适的分辨率进行采样
+       * 每一级纹理的宽和高通常都是前一级的一半，直到缩小至 1*1
+       * ------------------------------------------------------
+       * 给一面墙贴上 2048 × 2048 的纹理
+       * 墙壁距离摄像机很近：纹理细节可以清晰呈现
+       * 墙壁距离摄像机很远：这张纹理可能只占屏幕上的几十个像素
+       * ------------------------------------------------------
+       * 如果远处的墙壁仍然直接采样原始纹理
+       * 就需要将大量纹理细节压缩到少量屏幕像素中
+       * 容易产生闪烁、摩尔纹和锯齿
+       * Mipmapping 通过预先生成低分辨率纹理
+       * 减少这种缩小采样问题
+       * --------------------
+       * GPU 会根据纹理坐标在屏幕空间中的变化率
+       * 估算一个屏幕像素大致覆盖多少纹理区域
+       * 再据此选择 Mip 层级
+       * -------------------
+       * Mipmapping 不是简单地让 GPU 在原始纹理上少取几个像素
+       * 而是提前准备好多个分辨率的纹理版本
+       * ----------------------------------
+       * 纹理过滤：GPU 如何选择 Mip 层级，以及如何从纹理中取样
+       * 纹理过滤根据缩小和放大两种采样场景划分为：
+       * - MinificationFilter 发生在纹理映射到表面后
+       *                      纹理细节比屏幕像素更密集的情况下
+       *                      纹理相对于它覆盖的屏幕区域来说太大了
+       *                      THREE.LinearFilter
+       *               默认值 THREE.LinearMipmapLinearFilter
+       *                      THREE.LinearMipmapNearestFilter
+       *                      THREE.NearestFilter
+       *                      THREE.NearestMipmapLinearFilter
+       *                      THREE.NearestMipmapNearestFilter
+       * -----------------------------------------------------
+       * - MagnificationFilter 纹理相对于它所覆盖的表面来说太小了
+       *                       THREE.NearestFilter
+       *                默认值 THREE.LinearFilter
+       * ----------------------------------------
+       * THREE.NearestFilter 性能更好，不太明白
+       * 明明 magFilter = THREE.NearestFilter 效果吊打默认值
+       * 为什么性能反而更好？
+       */
+      const minecraftTexture = textureLoader.load(
+        './static/textures/minecraft.png'
+      );
+      minecraftTexture.miniFilter = THREE.NearestFilter;
+      /**
+       * checkerboard-8x8.png / minecraft.png 作为 Texture 的情况下
+       * magFilter 默认值 THREE.LinearFilter，纹理糊的没法看
+       * THREE.NearestFilter 会让纹理立即变清晰
+       * --------------------------------------
+       * 在 minFilter = THREE.NearestFilter 时
+       * 可以 generateMipmaps = false 停用 Mipmaps
+       * 因为在这个场景下，不需要 Mipmaps
+       */
+      minecraftTexture.magFilter = THREE.NearestFilter;
+      minecraftTexture.generateMipmaps = false;
+      const boxMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ map: minecraftTexture })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      window.addEventListener('dblclick', () => {
+        try {
+          if (!document.fullscreenElement) {
+            canvas.requestFullscreen();
+          } else {
+            document.exitFullscreen();
+          }
+        } catch {}
+      });
+      const tick = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

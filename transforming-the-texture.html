@@ -1,0 +1,165 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Transforming the Texture | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as dat from 'https://esm.sh/dat.gui@0.7.9';
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const gui = new dat.GUI();
+      gui.width = '470';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const loadingManager = new THREE.LoadingManager();
+      const textureLoader = new THREE.TextureLoader(loadingManager);
+      const colorTexture = textureLoader.load(
+        './static/textures/door/color.jpg'
+      );
+      /**
+       * colorTexture.repeat 是一个二维向量
+       * 默认情况下，Texture 并不会 repeat
+       * 只会将最后的像素进行拉伸
+       */
+      colorTexture.repeat.x = 2;
+      colorTexture.repeat.y = 3;
+      gui
+        .add(colorTexture.repeat, 'x')
+        .min(1)
+        .max(10)
+        .step(1)
+        .name('colorTexture.repeat.x');
+      gui
+        .add(colorTexture.repeat, 'y')
+        .min(1)
+        .max(10)
+        .step(1)
+        .name('colorTexture.repeat.y');
+      /**
+       * 通过 THREE.RepeatWrapping 修改这种行为
+       * 看到 Texture 在 X 轴 repeat 两次
+       * 看到 Texture 在 Y 轴 repeat 三次
+       */
+      console.log(
+        'transforming-the-texture.html >  THREE.RepeatWrapping',
+        THREE.RepeatWrapping
+      ); // 1000
+      colorTexture.wrapS = THREE.RepeatWrapping;
+      colorTexture.wrapT = THREE.RepeatWrapping;
+      /**
+       * THREE.RepeatWrapping 和 THREE.MirroredRepeatWrapping
+       * 都用于控制纹理 UV 坐标超出 [0, 1] 范围时的重复方式
+       * 普通重复会直接平铺纹理，镜像重复会交替翻转纹理
+       * ----------------------------------------------
+       * THREE.RepeatWrapping
+       * 适用于砖墙、木板、地砖、布料等需要连续平铺的纹理
+       * ------------------------------------------------
+       * MirroredRepeatWrapping
+       * 适用于希望减弱重复接缝的纹理，尤其是渐变、噪声等
+       */
+      console.log(
+        'transforming-the-texture.html >  THREE.MirroredRepeatWrapping',
+        THREE.MirroredRepeatWrapping
+      ); // 1002
+      colorTexture.wrapS = THREE.MirroredRepeatWrapping;
+      colorTexture.wrapT = THREE.MirroredRepeatWrapping;
+      /**
+       * 除了 repeat，还有 offset
+       * offset 也是个二维向量
+       * 给纹理做偏移
+       */
+      colorTexture.offset.x = 0.5;
+      colorTexture.offset.y = 0.5;
+      gui
+        .add(colorTexture.offset, 'x')
+        .min(0)
+        .max(1)
+        .name('colorTexture.offset.x');
+      gui
+        .add(colorTexture.offset, 'y')
+        .min(0)
+        .max(1)
+        .name('colorTexture.offset.y');
+      /**
+       * colorTexture.rotation 并不是二维向量
+       * 它只是在二维平面内旋转
+       * rotation 的旋转点不在平面中心
+       * 而在平面一角
+       * ------------
+       * 可以通过
+       * colorTexture.center.x
+       * colorTexture.center.y
+       * 调整旋转点位置
+       */
+      colorTexture.rotation = Math.PI * 0;
+      gui
+        .add(colorTexture, 'rotation')
+        .min(0)
+        .max(Math.PI * 2)
+        .step(Math.PI * 0.25)
+        .name('colorTexture.rotation');
+      colorTexture.center.x = 0;
+      colorTexture.center.y = 0;
+      gui
+        .add(colorTexture.center, 'x')
+        .min(0)
+        .max(1)
+        .step(0.25)
+        .name('colorTexture.center.x');
+      gui
+        .add(colorTexture.center, 'y')
+        .min(0)
+        .max(1)
+        .step(0.25)
+        .name('colorTexture.center.y');
+      const boxMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshBasicMaterial({ map: colorTexture })
+      );
+      scene.add(boxMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      window.addEventListener('dblclick', () => {
+        try {
+          if (!document.fullscreenElement) {
+            canvas.requestFullscreen();
+          } else {
+            document.exitFullscreen();
+          }
+        } catch {}
+      });
+      const tick = () => {
+        controls.update();
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>
