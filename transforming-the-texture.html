@@ -145,15 +145,6 @@
         renderer.setSize(cameraSize.width, cameraSize.height);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       });
-      window.addEventListener('dblclick', () => {
-        try {
-          if (!document.fullscreenElement) {
-            canvas.requestFullscreen();
-          } else {
-            document.exitFullscreen();
-          }
-        } catch {}
-      });
       const tick = () => {
         controls.update();
         renderer.render(scene, camera);

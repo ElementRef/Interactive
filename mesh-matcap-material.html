@@ -1,0 +1,181 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MeshMatcapMaterial | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as dat from 'https://esm.sh/dat.gui@0.7.9';
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const gui = new dat.GUI();
+      gui.width = '470';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const textureLoader = new THREE.TextureLoader();
+      // https://github.com/nidorx/matcaps
+      // https://kchplr.eu/matcap-studio
+      const matcaps1Texture = textureLoader.load(
+        './static/textures/matcaps/1.png'
+      );
+      const matcaps2Texture = textureLoader.load(
+        './static/textures/matcaps/2.png'
+      );
+      const matcaps3Texture = textureLoader.load(
+        './static/textures/matcaps/3.png'
+      );
+      const matcaps4Texture = textureLoader.load(
+        './static/textures/matcaps/4.png'
+      );
+      const matcaps5Texture = textureLoader.load(
+        './static/textures/matcaps/5.png'
+      );
+      const matcaps6Texture = textureLoader.load(
+        './static/textures/matcaps/6.png'
+      );
+      const matcaps7Texture = textureLoader.load(
+        './static/textures/matcaps/7.png'
+      );
+      const matcaps8Texture = textureLoader.load(
+        './static/textures/matcaps/8.png'
+      );
+      const textures = {
+        matcaps1Texture,
+        matcaps2Texture,
+        matcaps3Texture,
+        matcaps4Texture,
+        matcaps5Texture,
+        matcaps6Texture,
+        matcaps7Texture,
+        matcaps8Texture
+      };
+      /**
+       * 默认值 THREE.FrontSide 的情况下
+       * 我们只能看到 planeMesh 的前面
+       * 可以通过 material.side 来控制
+       * DoubleSide 会增加 GPU 负担
+       */
+      const sides = {
+        FrontSide: THREE.FrontSide,
+        DoubleSide: THREE.DoubleSide,
+        BackSide: THREE.BackSide
+      };
+      const materialParams = {
+        side: 'DoubleSide',
+        texture: 'matcaps3Texture'
+      };
+      /**
+       * MatCap（Material Capture），材质捕获
+       * ------------------------------------
+       * 通过一张预先烘焙好光照和材质效果的纹理
+       * 让物体呈现出复杂的明暗、反射等视觉效果
+       * 而不必在运行时进行常规的实时光照计算
+       * ------------------------------------
+       * MeshMatcapMaterial 不需要像 MeshStandardMaterial
+       * 那样执行完整的基于物理的光照计算
+       * 在适当的场景下可以降低渲染开销
+       * ------------------------------
+       * MeshMatcapMaterial 需要一张作为参考的纹理
+       * 一张 MatCap 纹理通常是一张圆形或近似圆形的图像
+       * 图像中已经包含了某种材质在特定光照环境下的明暗、颜色和高光效果
+       * 复杂的光照效果已经预先烘焙进纹理，不需要在每一帧重新计算完整的光照
+       * ------------------------------------------------------------------
+       * MeshMatcapMaterial 并不是实时模拟金属或其他材质如何反射真实环境
+       * 而是通过法线决定从预先制作好的纹理中采样哪里
+       * 它的性能优势也正来自这种简化
+       */
+      const material = new THREE.MeshMatcapMaterial({
+        flatShading: false,
+        wireframe: false,
+        opacity: 1,
+        transparent: true
+      });
+      /**
+       * material.map = textures[materialParams.texture];
+       * ------------------------------------------------
+       * material.map：普通颜色纹理
+       * 主要用于 MeshBasicMaterial、MeshStandardMaterial 等材质
+       * -------------------------------------------------------
+       * material.matcap：MatCap 材质纹理
+       * 主要用于 MeshMatcapMaterial
+       */
+      material.matcap = textures[materialParams.texture];
+      material.side = sides[materialParams.side];
+      gui
+        .add(materialParams, 'texture', Object.keys(textures))
+        .name('Texture')
+        .onChange(value => {
+          material.matcap = textures[value];
+          material.needsUpdate = true;
+        });
+      gui
+        .add(material, 'flatShading')
+        .name('FlatShading')
+        .onChange(() => {
+          material.needsUpdate = true;
+        });
+      gui.add(material, 'wireframe').name('Wireframe');
+      gui.add(material, 'opacity').name('Opacity').min(0).max(1).step(0.1);
+      gui
+        .add(materialParams, 'side', Object.keys(sides))
+        .name('Side')
+        .onChange(value => {
+          // 不需要 material.needsUpdate
+          material.side = sides[value];
+        });
+      const sphereMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 16, 16),
+        material
+      );
+      const planeMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+      const torusMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.3, 0.2, 16),
+        material
+      );
+      sphereMesh.position.x = -1.5;
+      torusMesh.position.x = 1.5;
+      scene.add(sphereMesh, planeMesh, torusMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      const clock = new THREE.Clock();
+      const tick = () => {
+        controls.update();
+        const elapsedTime = clock.getElapsedTime();
+        sphereMesh.rotation.y = 0.1 * elapsedTime;
+        planeMesh.rotation.y = 0.1 * elapsedTime;
+        torusMesh.rotation.y = 0.1 * elapsedTime;
+        sphereMesh.rotation.x = 0.15 * elapsedTime;
+        planeMesh.rotation.x = 0.15 * elapsedTime;
+        torusMesh.rotation.x = 0.15 * elapsedTime;
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

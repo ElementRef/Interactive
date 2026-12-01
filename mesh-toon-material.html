@@ -1,0 +1,201 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MeshToonMaterial | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as dat from 'https://esm.sh/dat.gui@0.7.9';
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const gui = new dat.GUI();
+      gui.width = '470';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const textureLoader = new THREE.TextureLoader();
+      const doorColorTexture = textureLoader.load(
+        './static/textures/door/color.jpg'
+      );
+      const doorAlphaTexture = textureLoader.load(
+        './static/textures/door/alpha.jpg'
+      );
+      const doorAmbientOcclusionTexture = textureLoader.load(
+        './static/textures/door/ambient-occlusion.jpg'
+      );
+      const doorHeightTexture = textureLoader.load(
+        './static/textures/door/height.jpg'
+      );
+      const doorNormalTexture = textureLoader.load(
+        './static/textures/door/normal.jpg'
+      );
+      const doorMetalnessTexture = textureLoader.load(
+        './static/textures/door/metalness.jpg'
+      );
+      const doorRoughnessTexture = textureLoader.load(
+        './static/textures/door/roughness.jpg'
+      );
+      const matcapTexture = textureLoader.load(
+        './static/textures/matcaps/1.png'
+      );
+      const gradientTexture = textureLoader.load(
+        './static/textures/gradients/3.jpg'
+      );
+      gradientTexture.minFilter = THREE.NearestFilter;
+      gradientTexture.magFilter = THREE.NearestFilter;
+      gui
+        .add(gradientTexture, 'minFilter', {
+          LinearFilter: THREE.LinearFilter,
+          NearestFilter: THREE.NearestFilter
+        })
+        .name('gradientTexture.minFilter');
+      gui
+        .add(gradientTexture, 'magFilter', {
+          LinearFilter: THREE.LinearFilter,
+          NearestFilter: THREE.NearestFilter
+        })
+        .name('gradientTexture.magFilter');
+      const textures = {
+        null: null,
+        doorColorTexture,
+        doorAlphaTexture,
+        doorAmbientOcclusionTexture,
+        doorHeightTexture,
+        doorNormalTexture,
+        doorMetalnessTexture,
+        doorRoughnessTexture,
+        matcapTexture
+      };
+      const sides = {
+        FrontSide: THREE.FrontSide,
+        DoubleSide: THREE.DoubleSide,
+        BackSide: THREE.BackSide
+      };
+      const materialParams = {
+        applyGradientMap: false,
+        side: 'DoubleSide',
+        texture: null
+      };
+      /**
+       * MeshToonMaterial 与 MeshLambertMaterial 的属性比较相似
+       * 都使用光照来决定物体表面的明暗，但两者的着色方式不同
+       * ----------------------------------------------------
+       * MeshLambertMaterial
+       * 明暗通常平滑过渡，呈现连续的光照变化
+       * ------------------------------------
+       * MeshToonMaterial
+       * 明暗呈现明显的色阶分界，具有卡通风格
+       * ------------------------------------
+       * 默认情况下，MeshToonMaterial 使用两部分明暗效果：
+       * - 阴影区域：光照较弱的部分
+       * - 受光区域：光照较强的部分
+       * --------------------------
+       * 它不是简单地把整个物体涂成两种固定颜色
+       * 而是根据光照计算明暗
+       * 再将结果映射到有限的色阶上
+       */
+      const material = new THREE.MeshToonMaterial({
+        // MeshToonMaterial 不支持 flatShading / shininess / specular
+        opacity: 1,
+        transparent: true,
+        wireframe: false
+      });
+      /**
+       * gradientMap 控制光照如何形成卡通式明暗分层
+       * map 让物体呈现门板的颜色、纹理等细节
+       */
+      material.gradientMap = null;
+      material.map = textures[materialParams.texture];
+      material.side = sides[materialParams.side];
+      gui
+        .add(materialParams, 'texture', Object.keys(textures))
+        .name('Texture')
+        .onChange(value => {
+          material.map = textures[value];
+          material.needsUpdate = true;
+        });
+      gui.add(material, 'wireframe').name('Wireframe');
+      gui
+        .add(materialParams, 'applyGradientMap')
+        .name('GradientMap')
+        .onChange(value => {
+          /**
+           * 这里使用的 gradientTexture 只有 3 × 1 个像素
+           * GPU 在采样时对这些像素进行插值
+           * 导致原本离散的卡通色阶变成平滑过渡
+           * 卡通效果因此减弱甚至消失
+           * ------------------------
+           * 如果想要改变这种行为，需要修改
+           * gradientTexture 的 minFilter 和 magFilter
+           */
+          material.gradientMap = value ? gradientTexture : null;
+        });
+      gui.add(material, 'opacity').name('Opacity').min(0).max(1).step(0.1);
+      gui
+        .add(materialParams, 'side', Object.keys(sides))
+        .name('Side')
+        .onChange(value => {
+          material.side = sides[value];
+        });
+      const sphereMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 16, 16),
+        material
+      );
+      const planeMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+      const torusMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.3, 0.2, 16),
+        material
+      );
+      sphereMesh.position.x = -1.5;
+      torusMesh.position.x = 1.5;
+      scene.add(sphereMesh, planeMesh, torusMesh);
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.1);
+      scene.add(ambientLight);
+      const pointLight = new THREE.PointLight(0xffffff, 100);
+      pointLight.position.x = 2;
+      pointLight.position.y = 3;
+      pointLight.position.z = 4;
+      scene.add(pointLight);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      const clock = new THREE.Clock();
+      const tick = () => {
+        controls.update();
+        const elapsedTime = clock.getElapsedTime();
+        sphereMesh.rotation.y = 0.1 * elapsedTime;
+        planeMesh.rotation.y = 0.1 * elapsedTime;
+        torusMesh.rotation.y = 0.1 * elapsedTime;
+        sphereMesh.rotation.x = 0.15 * elapsedTime;
+        planeMesh.rotation.x = 0.15 * elapsedTime;
+        torusMesh.rotation.x = 0.15 * elapsedTime;
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

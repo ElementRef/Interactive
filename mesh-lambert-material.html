@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Materials | Three.js Journey</title>
+    <title>MeshLambertMaterial | Three.js Journey</title>
   </head>
   <body>
     <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
@@ -55,35 +55,58 @@
         matcapTexture,
         gradientTexture
       };
-      const textureParams = {
+      const sides = {
+        FrontSide: THREE.FrontSide,
+        DoubleSide: THREE.DoubleSide,
+        BackSide: THREE.BackSide
+      };
+      const materialParams = {
+        side: 'DoubleSide',
         texture: null
       };
       /**
-       * Materials 用来给物体上每个「可见像素」上色用的
-       * 决定每个像素颜色的算法，被编写在称为 Shader（着色器）的程序中
-       * 相同的材质在不同的平面上有不同的效果
+       * MeshLambertMaterial 可以看作最基础的、支持场景光照的材质之一
+       * 如果把 scene.add(ambientLight); scene.add(pointLight); 删掉
+       * 我们就什么也看不到
+       * ------------------------------------------------------------
+       * - MeshLambertMaterial
+       *   基础的漫反射光照，不计算镜面高光
+       * - MeshPhongMaterial
+       *   漫反射 + 镜面高光
+       * - MeshStandardMaterial
+       *   基于物理的材质模型，支持金属度和粗糙度
+       * - MeshPhysicalMaterial
+       *   在 Standard 基础上增加清漆、透光等更高级的材质特性
        */
-      const material = new THREE.MeshBasicMaterial({
-        // 不指定颜色，默认为白色
-        color: 'red',
-        wireframe: false,
+      const material = new THREE.MeshLambertMaterial({
+        flatShading: false,
         opacity: 1,
-        // 默认为 false，true 时，opacity 才生效
-        transparent: true
+        transparent: true,
+        wireframe: false
       });
-      material.color = new THREE.Color('rgb(0, 0, 0)');
-      material.color = new THREE.Color('blue');
-      material.color.set('yellow');
-      material.map = textures[textureParams.texture];
+      material.map = textures[materialParams.texture];
+      material.side = sides[materialParams.side];
       gui
-        .add(textureParams, 'texture', Object.keys(textures))
+        .add(materialParams, 'texture', Object.keys(textures))
         .name('Texture')
         .onChange(value => {
           material.map = textures[value];
           material.needsUpdate = true;
         });
+      gui
+        .add(material, 'flatShading')
+        .name('FlatShading')
+        .onChange(() => {
+          material.needsUpdate = true;
+        });
       gui.add(material, 'wireframe').name('Wireframe');
       gui.add(material, 'opacity').name('Opacity').min(0).max(1).step(0.1);
+      gui
+        .add(materialParams, 'side', Object.keys(sides))
+        .name('Side')
+        .onChange(value => {
+          material.side = sides[value];
+        });
       const sphereMesh = new THREE.Mesh(
         new THREE.SphereGeometry(0.5, 16, 16),
         material
@@ -96,6 +119,17 @@
       sphereMesh.position.x = -1.5;
       torusMesh.position.x = 1.5;
       scene.add(sphereMesh, planeMesh, torusMesh);
+      /**
+       * 环境光 AmbientLight 没有明确的方向和位置衰减模型
+       * 点光源 PointLight 有位置，光照会随距离衰减
+       */
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+      scene.add(ambientLight);
+      const pointLight = new THREE.PointLight(0xffffff, 100);
+      pointLight.position.x = 2;
+      pointLight.position.y = 3;
+      pointLight.position.z = 4;
+      scene.add(pointLight);
       const cameraSize = {
         width: window.innerWidth,
         height: window.innerHeight
@@ -119,15 +153,6 @@
         camera.updateProjectionMatrix();
         renderer.setSize(cameraSize.width, cameraSize.height);
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      });
-      window.addEventListener('dblclick', () => {
-        try {
-          if (!document.fullscreenElement) {
-            canvas.requestFullscreen();
-          } else {
-            document.exitFullscreen();
-          }
-        } catch {}
       });
       const clock = new THREE.Clock();
       const tick = () => {

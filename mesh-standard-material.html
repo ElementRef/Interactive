@@ -1,0 +1,308 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MeshStandardMaterial | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as dat from 'https://esm.sh/dat.gui@0.7.9';
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const gui = new dat.GUI();
+      gui.width = '470';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const textureLoader = new THREE.TextureLoader();
+      const doorColorTexture = textureLoader.load(
+        './static/textures/door/color.jpg'
+      );
+      const doorAlphaTexture = textureLoader.load(
+        './static/textures/door/alpha.jpg'
+      );
+      const doorAmbientOcclusionTexture = textureLoader.load(
+        './static/textures/door/ambient-occlusion.jpg'
+      );
+      const doorHeightTexture = textureLoader.load(
+        './static/textures/door/height.jpg'
+      );
+      const doorNormalTexture = textureLoader.load(
+        './static/textures/door/normal.jpg'
+      );
+      const doorMetalnessTexture = textureLoader.load(
+        './static/textures/door/metalness.jpg'
+      );
+      const doorRoughnessTexture = textureLoader.load(
+        './static/textures/door/roughness.jpg'
+      );
+      const sides = {
+        FrontSide: THREE.FrontSide,
+        DoubleSide: THREE.DoubleSide,
+        BackSide: THREE.BackSide
+      };
+      const materialParams = {
+        applyAlphaMap: true,
+        applyAoMap: true,
+        applyDisplacementMap: true,
+        applyRoughnessMap: true,
+        applyMetalnessMap: true,
+        applyNormalMap: true,
+        side: 'DoubleSide'
+      };
+      /**
+       * MeshLambertMaterial，使用 Lambert 漫反射模型
+       *                      适合表现哑光表面
+       *                      没有镜面高光参数
+       * -------------------------------------
+       * MeshPhongMaterial，使用 Phong 光照模型
+       *                    通过 shininess 和 specular 控制镜面高光
+       * ----------------------------------------------------------
+       * MeshStandardMaterial，采用 PBR 工作流
+       *                       使用基于微表面理论的 BRDF 来计算材质的光照反射
+       *                       通过 roughness 和 metalness 描述表面材质
+       *                       更适合构建一致、可复用的真实感材质
+       */
+      const material = new THREE.MeshStandardMaterial({
+        map: doorColorTexture,
+        flatShading: false,
+        opacity: 1,
+        // 如果要使得 alphaMap 生效，需要 transparent:true
+        transparent: true,
+        wireframe: false
+      });
+      material.alphaMap = doorAlphaTexture;
+      /**
+       * aoMap，Ambient Occlusion Map（环境光遮蔽贴图）
+       * 用于模拟物体表面因几何结构遮挡而产生的局部变暗效果
+       * --------------------------------------------------
+       * 一个物体有两块几何表面紧密接触
+       * 即使没有直接的阴影投射
+       * 这些区域能够接收到的环境光通常也会减少
+       * 因此看起来更暗
+       * AO 就是对这种局部遮蔽现象的近似模拟
+       * -----------------------------------
+       * AO 不是 BRDF 的组成部分
+       * BRDF 描述表面的反射特性
+       * AO 描述周围几何结构对环境光可达性的遮蔽
+       */
+      material.aoMap = doorAmbientOcclusionTexture;
+      /**
+       * 置换贴图（Displacement Map）
+       * 用于根据贴图中的灰度值改变模型顶点的位置
+       * 从而产生真实的几何起伏
+       * ----------------------
+       * 置换贴图通常使用灰度值表示高度：
+       * - 黑色（0）：较低的位置
+       * - 灰色（约 0.5）：中间高度
+       * - 白色（1）：较高的位置
+       * -----------------------
+       * 实际顶点位移还取决于 displacementScale 和 displacementBias
+       *   displacementMap 指定高度贴图，会改变几何形状
+       * displacementScale 控制置换幅度，默认值为 1
+       *  displacementBias 控制置换的偏移量，默认值为 0
+       */
+      material.displacementMap = doorHeightTexture;
+      material.displacementScale = 0.1;
+      /**
+       * roughnessMap / metalnessMap
+       * 通过贴图控制模型不同区域的属性
+       * roughness / metalness
+       * 通过一个数值控制整个材质的基础属性
+       * ----------------------------------
+       * 两者可以同时使用，最终值是两者相乘的结果
+       * metalness 设置统一的金属属性
+       * metalnessMap 允许同一个模型的不同区域呈现不同的金属属性
+       * -------------------------------------------------------
+       * roughness / metalness 决定整体基准
+       * roughnessMap / metalnessMap 提供逐像素变化
+       * 最终材质参数由两者相乘得到
+       */
+      material.roughnessMap = doorRoughnessTexture;
+      material.roughness = 0.65;
+      material.metalnessMap = doorMetalnessTexture;
+      material.metalness = 0.45;
+      material.normalMap = doorNormalTexture;
+      material.normalScale.set(0.5, 0.5);
+      material.side = sides[materialParams.side];
+      gui
+        .add(materialParams, 'applyAlphaMap')
+        .name('AlphaMap')
+        .onChange(value => {
+          material.alphaMap = value ? doorAlphaTexture : null;
+        });
+      gui
+        .add(materialParams, 'applyAoMap')
+        .name('AoMap')
+        .onChange(value => {
+          material.aoMap = value ? doorAmbientOcclusionTexture : null;
+        });
+      /**
+       * aoMapIntensity 没有严格限制在 [0, 1] 范围内
+       * 它是一个控制 AO 遮蔽效果强度的数值，默认值为 1
+       * 官方文档明确规定，aoMapIntensity 的范围是 [0, 1]
+       * 不建议设置超过 1，否则可能在强遮蔽区域产生渲染伪影
+       * --------------------------------------------------
+       * 如果觉得 AO 不够明显，建议调整 AO 贴图本身
+       * 而不是把 aoMapIntensity 提高到 1 以上
+       */
+      gui
+        .add(material, 'aoMapIntensity')
+        .name('AoMapIntensity')
+        .min(0)
+        .max(3)
+        .step(0.05);
+      gui
+        .add(materialParams, 'applyDisplacementMap')
+        .name('DisplacementMap')
+        .onChange(value => {
+          material.displacementMap = value ? doorHeightTexture : null;
+        });
+      // 控制高度贴图产生的位移幅度
+      gui
+        .add(material, 'displacementScale')
+        .name('DisplacementScale')
+        .min(-2)
+        .max(2)
+        .step(0.1);
+      // 对所有顶点的置换距离施加统一偏移
+      gui
+        .add(material, 'displacementBias')
+        .name('DisplacementBias')
+        .min(-2)
+        .max(2)
+        .step(0.1);
+      gui
+        .add(materialParams, 'applyRoughnessMap')
+        .name('RoughnessMap')
+        .onChange(value => {
+          material.roughnessMap = value ? doorRoughnessTexture : null;
+        });
+      gui.add(material, 'roughness').name('Roughness').min(0).max(1).step(0.05);
+      gui
+        .add(materialParams, 'applyMetalnessMap')
+        .name('MetalnessMap')
+        .onChange(value => {
+          material.metalnessMap = value ? doorMetalnessTexture : null;
+        });
+      gui.add(material, 'metalness').name('Metalness').min(0).max(1).step(0.05);
+      gui
+        .add(materialParams, 'applyNormalMap')
+        .name('NormalMap')
+        .onChange(value => {
+          material.normalMap = value ? doorNormalTexture : null;
+        });
+      gui
+        .add(material, 'flatShading')
+        .name('FlatShading')
+        .onChange(() => {
+          material.needsUpdate = true;
+        });
+      gui.add(material, 'wireframe').name('Wireframe');
+      gui.add(material, 'opacity').name('Opacity').min(0).max(1).step(0.1);
+      gui
+        .add(materialParams, 'side', Object.keys(sides))
+        .name('Side')
+        .onChange(value => {
+          material.side = sides[value];
+        });
+      const sphereMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 64, 64),
+        material
+      );
+      /**
+       * uv2 和 aoMap 有直接关系
+       * uv2 属性让 Three.js 能够使用第二套 UV 坐标采样 aoMap
+       * ----------------------------------------------------
+       * 贴图          使用的 UV 属性
+       * map           uv
+       * roughnessMap  uv
+       * metalnessMap  uv
+       * normalMap     uv
+       * aoMap         uv2
+       * -----------------
+       * aoMap 使用 uv2，是为了允许 AO 贴图采用独立的 UV 布局
+       * 例如将 AO 信息烘焙到专门的 UV 图集中
+       * ------------------------------------
+       * 这里，uv2 直接复用了 uv 的数据
+       * ------------------------------
+       *  uv：用于颜色贴图，可能存在重复、平铺或重叠的 UV
+       * uv2：用于 AO 烘焙，通常需要独立、合理展开且尽量不重叠的 UV
+       * 如果直接复制 uv，只有在 AO 贴图本身也是按照同一套 UV 布局制作时才合适
+       */
+      sphereMesh.geometry.setAttribute(
+        'uv2',
+        new THREE.BufferAttribute(sphereMesh.geometry.attributes.uv.array, 2)
+      );
+      const planeMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1, 100, 100),
+        material
+      );
+      console.log(
+        'mesh-standard-material.html > planeMesh.geometry.attributes.uv',
+        planeMesh.geometry.attributes.uv
+      );
+      planeMesh.geometry.setAttribute(
+        'uv2',
+        new THREE.BufferAttribute(planeMesh.geometry.attributes.uv.array, 2)
+      );
+      const torusMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.3, 0.2, 64, 128),
+        material
+      );
+      torusMesh.geometry.setAttribute(
+        'uv2',
+        new THREE.BufferAttribute(torusMesh.geometry.attributes.uv.array, 2)
+      );
+      sphereMesh.position.x = -1.5;
+      torusMesh.position.x = 1.5;
+      scene.add(sphereMesh, planeMesh, torusMesh);
+      const ambientLight = new THREE.AmbientLight(0xffffff, 1);
+      scene.add(ambientLight);
+      const pointLight = new THREE.PointLight(0xffffff, 100);
+      pointLight.position.x = 2;
+      pointLight.position.y = 3;
+      pointLight.position.z = 4;
+      scene.add(pointLight);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      const clock = new THREE.Clock();
+      const tick = () => {
+        controls.update();
+        const elapsedTime = clock.getElapsedTime();
+        sphereMesh.rotation.y = 0.1 * elapsedTime;
+        planeMesh.rotation.y = 0.1 * elapsedTime;
+        torusMesh.rotation.y = 0.1 * elapsedTime;
+        sphereMesh.rotation.x = 0.15 * elapsedTime;
+        planeMesh.rotation.x = 0.15 * elapsedTime;
+        torusMesh.rotation.x = 0.15 * elapsedTime;
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

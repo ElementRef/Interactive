@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MeshDepthMaterial | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as dat from 'https://esm.sh/dat.gui@0.7.9';
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const gui = new dat.GUI();
+      gui.width = '470';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const sides = {
+        FrontSide: THREE.FrontSide,
+        DoubleSide: THREE.DoubleSide,
+        BackSide: THREE.BackSide
+      };
+      const materialParams = {
+        side: 'DoubleSide'
+      };
+      /**
+       * MeshDepthMaterial 根据物体与摄像机之间的深度关系来生成颜色
+       * 而不是根据物体本身的颜色或场景光照来着色
+       * 接近摄像机的 near 值时显示白色
+       * 接近摄像机的 far 值时显示黑色
+       * -----------------------------
+       * near 和 far 是摄像机的近裁剪面和远裁剪面
+       * 并不是物体与摄像机的实际距离
+       * ----------------------------
+       * 实际深度着色并不是简单地按线性距离进行灰度插值
+       * 对于透视摄像机，深度值与距离之间存在非线性关系
+       * ----------------------------------------------
+       * 在透视投影下，深度缓冲区中的深度值通常具有非线性分布
+       * 靠近摄像机的区域会获得更高的深度精度，而远处的精度相对较低
+       * ----------------------------------------
+       * MeshDepthMaterial 将深度信息可视化为灰度
+       * 帮助你观察场景中物体的前后关系
+       * ------------------------------
+       * 所以，MeshDepthMaterial 不需要 Texture 就能渲染
+       * 材质仍有一些可选属性，例如 map、alphaMap、displacementMap 等
+       * 它们可以影响最终的渲染结果
+       */
+      const material = new THREE.MeshDepthMaterial({
+        // MeshDepthMaterial 不支持 flatShading
+        wireframe: false,
+        opacity: 1,
+        transparent: true
+      });
+      material.side = sides[materialParams.side];
+      gui.add(material, 'wireframe').name('Wireframe');
+      gui.add(material, 'opacity').name('Opacity').min(0).max(1).step(0.1);
+      gui
+        .add(materialParams, 'side', Object.keys(sides))
+        .name('Side')
+        .onChange(value => {
+          // 不需要 material.needsUpdate
+          material.side = sides[value];
+        });
+      const sphereMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 16, 16),
+        material
+      );
+      const planeMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), material);
+      const torusMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.3, 0.2, 16),
+        material
+      );
+      sphereMesh.position.x = -1.5;
+      torusMesh.position.x = 1.5;
+      scene.add(sphereMesh, planeMesh, torusMesh);
+      /**
+       * Light 对 MeshDepthMaterial 是无效的
+       * 因为它不执行常规的光照计算
+       * 而是根据深度生成颜色
+       */
+      const ambientLight = new THREE.AmbientLight('red', 0.5);
+      scene.add(ambientLight);
+      const pointLight = new THREE.PointLight('red', 0.5);
+      pointLight.position.x = 2;
+      pointLight.position.y = 3;
+      pointLight.position.z = 4;
+      scene.add(pointLight);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1, // 摄像机的 near 值
+        1000 // 摄像机的 far 值
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      const clock = new THREE.Clock();
+      const tick = () => {
+        controls.update();
+        const elapsedTime = clock.getElapsedTime();
+        sphereMesh.rotation.y = 0.1 * elapsedTime;
+        planeMesh.rotation.y = 0.1 * elapsedTime;
+        torusMesh.rotation.y = 0.1 * elapsedTime;
+        sphereMesh.rotation.x = 0.15 * elapsedTime;
+        planeMesh.rotation.x = 0.15 * elapsedTime;
+        torusMesh.rotation.x = 0.15 * elapsedTime;
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>
