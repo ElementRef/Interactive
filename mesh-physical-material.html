@@ -1,0 +1,333 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MeshPhysicalMaterial | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as dat from 'https://esm.sh/dat.gui@0.7.9';
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      import { RGBELoader } from 'https://esm.sh/three@0.186.1/examples/jsm/loaders/RGBELoader';
+      const gui = new dat.GUI();
+      gui.width = '470';
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const rgbeLoader = new RGBELoader();
+      /**
+       * Environment Map（环境贴图）
+       * 可以理解为一张记录了物体周围环境的图像
+       * 材质会根据表面朝向、观察方向等信息
+       * 从这张图像中采样颜色
+       * 用来模拟周围环境对物体的影响
+       * ----------------------------
+       * Environment Map 能做什么？
+       * - Reflection（反射）对于金属材质，环境贴图尤其重要
+       *                     因为金属表面的视觉效果很大程度上取决于反射的环境
+       * - Refraction（折射）透明材质可以让光线发生折射
+       *                     从而模拟玻璃、水晶等物体的视觉效果
+       *                     MeshPhysicalMaterial 可以通过 transmission 等属性实现这类效果
+       * -   Lighting（照明）为物体提供基于图像的光照（Image-Based Lighting，IBL）
+       *                     让物体表面呈现来自环境的颜色和亮度变化
+       * --------------------------------------------------------
+       * 既然可以模拟物体周围环境的反射
+       * 还可以为物体提供额外的照明
+       * 所以，拿掉了 AmbientLight 和 PointLight
+       * DirectionalLight 提供特定方向的光照
+       * AmbientLight 提供不带方向性的均匀照明
+       * 环境贴图能够在材质着色过程中同时提供环境反射信息和基于环境的照明信息
+       */
+      rgbeLoader.load(
+        /**
+         * .hdr 是一种支持高动态范围（HDR）的图像格式
+         * 能够存储超过普通 LDR 图像亮度范围的数值
+         * 适合表现真实环境中的明亮光源和光照差异
+         */
+        './static/textures/environment-map/2k.hdr',
+        environmentMap => {
+          console.log('environment-map.html > environmentMap', environmentMap);
+          environmentMap.mapping = THREE.EquirectangularReflectionMapping;
+          scene.background = environmentMap;
+          scene.environment = environmentMap;
+        }
+      );
+      const textureLoader = new THREE.TextureLoader();
+      const doorColorTexture = textureLoader.load(
+        './static/textures/door/color.jpg'
+      );
+      const doorAlphaTexture = textureLoader.load(
+        './static/textures/door/alpha.jpg'
+      );
+      const doorAmbientOcclusionTexture = textureLoader.load(
+        './static/textures/door/ambient-occlusion.jpg'
+      );
+      const doorHeightTexture = textureLoader.load(
+        './static/textures/door/height.jpg'
+      );
+      const doorNormalTexture = textureLoader.load(
+        './static/textures/door/normal.jpg'
+      );
+      const doorMetalnessTexture = textureLoader.load(
+        './static/textures/door/metalness.jpg'
+      );
+      const doorRoughnessTexture = textureLoader.load(
+        './static/textures/door/roughness.jpg'
+      );
+      const sides = {
+        FrontSide: THREE.FrontSide,
+        DoubleSide: THREE.DoubleSide,
+        BackSide: THREE.BackSide
+      };
+      const materialParams = {
+        applyAlphaMap: true,
+        applyAoMap: true,
+        applyDisplacementMap: true,
+        applyRoughnessMap: true,
+        applyMetalnessMap: true,
+        applyNormalMap: true,
+        side: 'DoubleSide'
+      };
+      /**
+       * MeshPhysicalMaterial 是 MeshStandardMaterial 的增强版
+       * 在标准 PBR 材质的基础上，增加了更多高级光学效果
+       * -----------------------------------------------
+       * 属性         作用
+       * clearcoat    清漆层效果，例如汽车烤漆表面
+       * sheen        绒面光泽，例如布料、天鹅绒
+       * iridescence  薄膜干涉产生的变色效果，例如肥皂泡
+       * transmission 光线透射效果，例如玻璃
+       * -----------------------------------
+       * MeshPhysicalMaterial 并不是简单地在运行时
+       * 继承一个已经创建好的 MeshStandardMaterial
+       */
+      const material = new THREE.MeshPhysicalMaterial({
+        map: doorColorTexture,
+        flatShading: false,
+        opacity: 1,
+        transparent: true,
+        wireframe: false
+      });
+      material.alphaMap = doorAlphaTexture;
+      material.aoMap = doorAmbientOcclusionTexture;
+      material.displacementMap = doorHeightTexture;
+      material.displacementScale = 0.1;
+      material.roughnessMap = doorRoughnessTexture;
+      material.roughness = 0.65;
+      material.metalnessMap = doorMetalnessTexture;
+      material.metalness = 0.45;
+      material.normalMap = doorNormalTexture;
+      material.normalScale.set(0.5, 0.5);
+      material.clearcoat = 1;
+      material.clearcoatRoughness = 0;
+      material.sheen = 1;
+      material.sheenRoughness = 0.25;
+      material.sheenColor.set(1, 1, 1);
+      material.iridescence = 1;
+      material.iridescenceIOR = 1;
+      material.iridescenceThicknessRange = [100, 800];
+      material.ior = 1.5;
+      material.transmission = 1;
+      material.thickness = 0.5;
+      material.side = sides[materialParams.side];
+      gui
+        .add(materialParams, 'applyAlphaMap')
+        .name('AlphaMap')
+        .onChange(value => {
+          material.alphaMap = value ? doorAlphaTexture : null;
+        });
+      gui
+        .add(materialParams, 'applyAoMap')
+        .name('AoMap')
+        .onChange(value => {
+          material.aoMap = value ? doorAmbientOcclusionTexture : null;
+        });
+      gui
+        .add(material, 'aoMapIntensity')
+        .name('AoMapIntensity')
+        .min(0)
+        .max(3)
+        .step(0.05);
+      gui
+        .add(materialParams, 'applyDisplacementMap')
+        .name('DisplacementMap')
+        .onChange(value => {
+          material.displacementMap = value ? doorHeightTexture : null;
+        });
+      gui
+        .add(material, 'displacementScale')
+        .name('DisplacementScale')
+        .min(-2)
+        .max(2)
+        .step(0.1);
+      gui
+        .add(material, 'displacementBias')
+        .name('DisplacementBias')
+        .min(-2)
+        .max(2)
+        .step(0.1);
+      gui
+        .add(materialParams, 'applyRoughnessMap')
+        .name('RoughnessMap')
+        .onChange(value => {
+          material.roughnessMap = value ? doorRoughnessTexture : null;
+        });
+      gui.add(material, 'roughness').name('Roughness').min(0).max(1).step(0.05);
+      gui
+        .add(materialParams, 'applyMetalnessMap')
+        .name('MetalnessMap')
+        .onChange(value => {
+          material.metalnessMap = value ? doorMetalnessTexture : null;
+        });
+      gui.add(material, 'metalness').name('Metalness').min(0).max(1).step(0.05);
+      gui
+        .add(materialParams, 'applyNormalMap')
+        .name('NormalMap')
+        .onChange(value => {
+          material.normalMap = value ? doorNormalTexture : null;
+        });
+      gui
+        .add(material, 'clearcoat')
+        .name('Clearcoat')
+        .min(0)
+        .max(1)
+        .step(0.0001);
+      gui
+        .add(material, 'clearcoatRoughness')
+        .name('ClearcoatRoughness')
+        .min(0)
+        .max(1)
+        .step(0.0001);
+      gui.add(material, 'sheen').name('Sheen').min(0).max(1).step(0.0001);
+      gui
+        .add(material, 'sheenRoughness')
+        .name('SheenRoughness')
+        .min(0)
+        .max(1)
+        .step(0.0001);
+      gui.addColor(material, 'sheenColor').name('SheenColor');
+      gui
+        .add(material, 'iridescence')
+        .name('Iridescence')
+        .min(0)
+        .max(1)
+        .step(0.0001);
+      gui
+        .add(material, 'iridescenceIOR')
+        .name('IridescenceIOR')
+        .min(1)
+        .max(2.333)
+        .step(0.0001);
+      gui
+        .add(material.iridescenceThicknessRange, '0')
+        .name('IridescenceThicknessRange[0]')
+        .min(1)
+        .max(1000)
+        .step(1);
+      gui
+        .add(material.iridescenceThicknessRange, '1')
+        .name('IridescenceThicknessRange[1]')
+        .min(1)
+        .max(1000)
+        .step(1);
+      gui.add(material, 'ior').name('Ior').min(1).max(10).step(0.0001);
+      gui
+        .add(material, 'transmission')
+        .name('Transmission')
+        .min(0)
+        .max(1)
+        .step(0.0001);
+      gui
+        .add(material, 'thickness')
+        .name('Thickness')
+        .min(0)
+        .max(1)
+        .step(0.0001);
+      gui
+        .add(material, 'flatShading')
+        .name('FlatShading')
+        .onChange(() => {
+          material.needsUpdate = true;
+        });
+      gui.add(material, 'wireframe').name('Wireframe');
+      gui.add(material, 'opacity').name('Opacity').min(0).max(1).step(0.1);
+      gui
+        .add(materialParams, 'side', Object.keys(sides))
+        .name('Side')
+        .onChange(value => {
+          material.side = sides[value];
+        });
+      const sphereMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 64, 64),
+        material
+      );
+      sphereMesh.geometry.setAttribute(
+        'uv2',
+        new THREE.BufferAttribute(sphereMesh.geometry.attributes.uv.array, 2)
+      );
+      const planeMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1, 100, 100),
+        material
+      );
+      console.log(
+        'mesh-standard-material.html > planeMesh.geometry.attributes.uv',
+        planeMesh.geometry.attributes.uv
+      );
+      planeMesh.geometry.setAttribute(
+        'uv2',
+        new THREE.BufferAttribute(planeMesh.geometry.attributes.uv.array, 2)
+      );
+      const torusMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.3, 0.2, 64, 128),
+        material
+      );
+      torusMesh.geometry.setAttribute(
+        'uv2',
+        new THREE.BufferAttribute(torusMesh.geometry.attributes.uv.array, 2)
+      );
+      sphereMesh.position.x = -1.5;
+      torusMesh.position.x = 1.5;
+      scene.add(sphereMesh, planeMesh, torusMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      const clock = new THREE.Clock();
+      const tick = () => {
+        controls.update();
+        const elapsedTime = clock.getElapsedTime();
+        sphereMesh.rotation.y = 0.1 * elapsedTime;
+        planeMesh.rotation.y = 0.1 * elapsedTime;
+        torusMesh.rotation.y = 0.1 * elapsedTime;
+        sphereMesh.rotation.x = 0.15 * elapsedTime;
+        planeMesh.rotation.x = 0.15 * elapsedTime;
+        torusMesh.rotation.x = 0.15 * elapsedTime;
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>
