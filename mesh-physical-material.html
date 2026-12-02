@@ -101,6 +101,12 @@
        * MeshPhysicalMaterial 是 MeshStandardMaterial 的增强版
        * 在标准 PBR 材质的基础上，增加了更多高级光学效果
        * -----------------------------------------------
+       * 属性         作用
+       * clearcoat    清漆层效果，例如汽车烤漆表面
+       * sheen        绒面光泽，例如布料、天鹅绒
+       * iridescence  薄膜干涉产生的变色效果，例如肥皂泡
+       * transmission 光线透射效果，例如玻璃
+       * -----------------------------------
        * MeshPhysicalMaterial 并不是简单地在运行时
        * 继承一个已经创建好的 MeshStandardMaterial
        */
@@ -122,20 +128,56 @@
       material.normalMap = doorNormalTexture;
       material.normalScale.set(0.5, 0.5);
       /**
-       * 属性         作用
-       * clearcoat    清漆层效果，例如汽车烤漆表面
-       * sheen        绒面光泽，例如布料、天鹅绒
-       * iridescence  薄膜干涉产生的变色效果，例如肥皂泡
-       * transmission 光线透射效果，例如玻璃
+       * clearcoat = 1
+       * 清漆层强度设为最大值
+       * --------------------
+       * clearcoatRoughness = 0
+       * 清漆层的粗糙度为零，呈现理想化的光滑表面
+       * ----------------------------------------
+       * 适合模拟汽车烤漆、带透明涂层的塑料等材质
        */
       material.clearcoat = 1;
       material.clearcoatRoughness = 0;
+      /**
+       * sheen = 1
+       * 启用最大强度的绒面光泽
+       * ----------------------
+       * sheenRoughness = 0.25
+       * 控制绒面反射的粗糙程度
+       * ----------------------
+       * sheenColor.set(1, 1, 1)
+       * 将绒面光泽颜色设为白色
+       * ----------------------
+       * 适合模拟天鹅绒、布料等具有柔和边缘光泽的表面
+       */
       material.sheen = 1;
       material.sheenRoughness = 0.25;
       material.sheenColor.set(1, 1, 1);
+      /**
+       * iridescence = 1
+       * 启用最大强度的虹彩效果
+       * ----------------------
+       * iridescenceIOR = 1
+       * 设置薄膜层的折射率
+       * ------------------
+       * iridescenceThicknessRange = [100, 800]
+       * 设置薄膜厚度范围，单位为纳米
+       * ----------------------------
+       * 不同厚度会改变光的干涉结果
+       * 从而产生肥皂泡、油膜等彩虹色效果
+       */
       material.iridescence = 1;
       material.iridescenceIOR = 1;
       material.iridescenceThicknessRange = [100, 800];
+      /**
+       * transmission = 1
+       * 将透射强度设为最大值
+       * --------------------
+       * 适合模拟玻璃、水晶等允许光线穿过材质的物体
+       * ------------------------------------------
+       * 与普通的透明度 opacity 不同
+       * 透射会参与物理材质的折射与透射计算
+       */
       material.transmission = 1;
       /**
        * ior：Index of Refraction（折射率）
