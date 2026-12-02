@@ -118,7 +118,7 @@
        * --------------------
        * 如果文字内容没有变化
        * 应该复用已有几何体
-       * --------------------------
+       * ------------------
        * TextGeometry 会将字体的二维轮廓转换为三维几何体：
        * - 正面和背面：将文字轮廓进行三角剖分（Triangulation）
        * - 侧面：沿着文字轮廓生成侧壁
@@ -178,7 +178,7 @@
          * -----------------------------------------------------------------------------
          * Three.js 中的许多几何体都可以计算自己的包围体
          * 但并不是所有物体在创建时就已经计算好了包围体
-         * ------------------------------
+         * --------------------------------------------
          * 几何体通常具备计算包围体的能力
          * 包围体不一定在创建时就已经计算
          * 但 Three.js 会在某些需要它的场景中自动计算包围球
@@ -210,7 +210,7 @@
            * 实际的 boundingBox.min 可能小于 0
            */
           console.log(
-            '3d-text.html > textGeometry.boundingBox:Before',
+            '3d-text.html > textGeometry.boundingBox:Before:',
             JSON.parse(JSON.stringify(textGeometry.boundingBox))
           );
           /**
@@ -234,7 +234,7 @@
           );
           textGeometry.computeBoundingBox();
           console.log(
-            '3d-text.html > textGeometry.boundingBox:After',
+            '3d-text.html > textGeometry.boundingBox:After:',
             JSON.parse(JSON.stringify(textGeometry.boundingBox))
           );
         } catch (error) {

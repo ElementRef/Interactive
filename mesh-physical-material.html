@@ -55,7 +55,7 @@
          */
         './static/textures/environment-map/2k.hdr',
         environmentMap => {
-          console.log('environment-map.html > environmentMap', environmentMap);
+          console.log('environment-map.html > environmentMap:', environmentMap);
           environmentMap.mapping = THREE.EquirectangularReflectionMapping;
           scene.background = environmentMap;
           scene.environment = environmentMap;
@@ -329,7 +329,7 @@
         material
       );
       console.log(
-        'mesh-standard-material.html > planeMesh.geometry.attributes.uv',
+        'mesh-standard-material.html > planeMesh.geometry.attributes.uv:',
         planeMesh.geometry.attributes.uv
       );
       planeMesh.geometry.setAttribute(

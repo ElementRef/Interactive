@@ -52,12 +52,6 @@
         matcaps7Texture,
         matcaps8Texture
       };
-      /**
-       * 默认值 THREE.FrontSide 的情况下
-       * 我们只能看到 planeMesh 的前面
-       * 可以通过 material.side 来控制
-       * DoubleSide 会增加 GPU 负担
-       */
       const sides = {
         FrontSide: THREE.FrontSide,
         DoubleSide: THREE.DoubleSide,
@@ -123,7 +117,6 @@
         .add(materialParams, 'side', Object.keys(sides))
         .name('Side')
         .onChange(value => {
-          // 不需要 material.needsUpdate
           material.side = sides[value];
         });
       const sphereMesh = new THREE.Mesh(
