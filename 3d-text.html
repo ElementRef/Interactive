@@ -1,0 +1,307 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Text | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as dat from 'https://esm.sh/dat.gui@0.7.9';
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { FontLoader } from 'https://esm.sh/three@0.186.1/addons/loaders/FontLoader';
+      import { TextGeometry } from 'https://esm.sh/three@0.186.1/addons/geometries/TextGeometry';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      const gui = new dat.GUI();
+      gui.width = '470';
+      const textureLoader = new THREE.TextureLoader();
+      const matcaps1Texture = textureLoader.load(
+        './static/textures/matcaps/1.png'
+      );
+      const matcaps2Texture = textureLoader.load(
+        './static/textures/matcaps/2.png'
+      );
+      const matcaps3Texture = textureLoader.load(
+        './static/textures/matcaps/3.png'
+      );
+      const matcaps4Texture = textureLoader.load(
+        './static/textures/matcaps/4.png'
+      );
+      const matcaps5Texture = textureLoader.load(
+        './static/textures/matcaps/5.png'
+      );
+      const matcaps6Texture = textureLoader.load(
+        './static/textures/matcaps/6.png'
+      );
+      const matcaps7Texture = textureLoader.load(
+        './static/textures/matcaps/7.png'
+      );
+      const matcaps8Texture = textureLoader.load(
+        './static/textures/matcaps/8.png'
+      );
+      const textures = {
+        matcaps1Texture,
+        matcaps2Texture,
+        matcaps3Texture,
+        matcaps4Texture,
+        matcaps5Texture,
+        matcaps6Texture,
+        matcaps7Texture,
+        matcaps8Texture
+      };
+      const materialParams = {
+        texture: 'matcaps1Texture'
+      };
+      const canvas = document.querySelector('canvas.webgl');
+      const scene = new THREE.Scene();
+      const axesHelper = new THREE.AxesHelper();
+      axesHelper.visible = false;
+      scene.add(axesHelper);
+      gui.add(axesHelper, 'visible').name('AxesHelper');
+      /**
+       * Three.js 支持通过 TextGeometry 创建 3D 文字
+       * TextGeometry 是 Three.js 提供的一个几何体类
+       * 可以将文字转换成具有真实几何形状的 3D 模型
+       * ------------------------------------------
+       * 创建 TextGeometry 时，Three.js 需要知道每个字符的轮廓形状，包括：
+       * - 字符之间的间距
+       * - 字符的外轮廓和内部镂空区域
+       * - 如何将二维轮廓挤出成三维几何体
+       * --------------------------------
+       * 普通的 .ttf、.otf 字体文件主要用于字体渲染
+       * 并不是 TextGeometry 直接使用的字体数据格式
+       * 需要 FontLoader 将 Typeface 解析成这个对象
+       * ------------------------------------------
+       * https://gero3.github.io/facetype.js
+       * 可以将字体文件解析为 TypefaceJSON
+       */
+      const fontLoader = new FontLoader();
+      const font = await fontLoader.loadAsync(
+        './static/fonts/aclonica_regular.typeface.json'
+      );
+      const textGeometryConf = {
+        bevelEnabled: true, // 是否生成倒角
+        bevelOffset: 0,
+        /**
+         * bevelSegments：
+         * 倒角细分数，控制倒角过渡部分的细分程度
+         * 值越大，倒角通常越平滑，生成的几何体也越复杂
+         */
+        bevelSegments: 4,
+        bevelSize: 0.02,
+        bevelThickness: 0.03,
+        /**
+         * curveSegments：
+         * 曲线细分数，控制字体轮廓中曲线的近似精度
+         * 值越大，曲线通常越平滑，但会产生更多顶点和三角形
+         * ------------------------------------------------
+         * curveSegments 不能为 0，可以为负数
+         * THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN
+         * The "position" attribute is likely to have NaN values
+         */
+        curveSegments: 5,
+        depth: 0.2,
+        font,
+        size: 0.5
+      };
+      /**
+       * TextGeometry 不是核心命名空间 THREE 默认提供的类
+       * 因此，通常不能直接导入使用
+       */
+      const textGeometry = new TextGeometry('SpiciComic', textGeometryConf);
+      /**
+       * 通过 wireframe:true 可以看到
+       * TextGeometry 的生成成本较高
+       * 应尽量减少几何体的重复创建
+       * 并控制文字模型的三角形数量
+       * --------------------
+       * 如果文字内容没有变化
+       * 应该复用已有几何体
+       * --------------------------
+       * TextGeometry 会将字体的二维轮廓转换为三维几何体：
+       * - 正面和背面：将文字轮廓进行三角剖分（Triangulation）
+       * - 侧面：沿着文字轮廓生成侧壁
+       * - 倒角：在文字边缘增加过渡面，使边缘不再是生硬的直角
+       * ----------------------------------------------------
+       * 文字轮廓越复杂、曲线细分越多、倒角越精细
+       * 最终生成的三角形通常就越多
+       */
+      const commonMaterial = new THREE.MeshMatcapMaterial({ wireframe: false });
+      commonMaterial.matcap = textures[materialParams.texture];
+      // 圆环几何体（TorusGeometry）
+      const dountGeometry = new THREE.TorusGeometry(
+        0.3, // radius，圆环中心到管道中心的距离，即主半径
+        0.15, // tube，管道本身的半径
+        20, // radialSegments，管道圆形截面的细分数
+        45 // tubularSegments，沿圆环主体路径的细分数
+      );
+      console.time('3d-text.html > dountMeshes');
+      for (let i = 0; i < 100; i++) {
+        const dountMesh = new THREE.Mesh(dountGeometry, commonMaterial);
+        dountMesh.position.x = (Math.random() - 0.5) * 30;
+        dountMesh.position.y = (Math.random() - 0.5) * 30;
+        dountMesh.position.z = -Math.random() * 10;
+        dountMesh.rotation.x = (Math.random() - 0.5) * Math.PI;
+        dountMesh.rotation.y = (Math.random() - 0.5) * Math.PI;
+        dountMesh.rotation.z = (Math.random() - 0.5) * Math.PI;
+        dountMesh.scale.x = Math.random() + 0.75;
+        dountMesh.scale.y = Math.random() + 0.75;
+        dountMesh.scale.z = Math.random() + 0.5;
+        scene.add(dountMesh);
+      }
+      console.timeEnd('3d-text.html > dountMeshes');
+      gui
+        .add(materialParams, 'texture', Object.keys(textures))
+        .name('Texture')
+        .onChange(value => {
+          commonMaterial.matcap = textures[value];
+          commonMaterial.needsUpdate = true;
+        });
+      gui.add(commonMaterial, 'wireframe').name('Wireframe');
+      const textMesh = new THREE.Mesh(textGeometry, commonMaterial);
+      textMesh.scale.set(1.2, 1.2, 1.2);
+      scene.add(textMesh);
+      function makeTextGeometryCenter() {
+        /**
+         * 到目前为止，textMesh 不在屏幕中心
+         * 通过 AxesHelper 能看到
+         * 字母 H 左侧在屏幕中心
+         * ---------------------
+         * 一种方法是使用包围体（Bounding Volume）
+         * 包围体是与几何体相关联的信息，用于描述该几何体所占据的空间
+         * 它可以是一个包围盒（Bounding Box）
+         * 也可以是一个包围球（Bounding Sphere）
+         * ------------------------------------
+         * Bounding Box：使用一个长方体包围几何体，通常由最小点 min 和最大点 max 定义
+         * Bounding Sphere：使用一个球体包围几何体，通常由球心 center 和半径 radius 定义
+         * -----------------------------------------------------------------------------
+         * Three.js 中的许多几何体都可以计算自己的包围体
+         * 但并不是所有物体在创建时就已经计算好了包围体
+         * ------------------------------
+         * 几何体通常具备计算包围体的能力
+         * 包围体不一定在创建时就已经计算
+         * 但 Three.js 会在某些需要它的场景中自动计算包围球
+         * ------------------------------------------------
+         * 包围体用于判断物体是否可能位于视锥体内
+         * 而不是决定物体能否渲染的唯一条件
+         * --------------------------------
+         * 以 BufferGeometry 为例
+         * 文档明确说明：boundingBox 和 boundingSphere 的默认值都是 null
+         * -------------------------------------------------------------
+         * 你无法直接看到这些包围体，但它们可以帮助 Three.js 快速判断物体是否位于屏幕的可见范围内
+         * 如果物体不在可视范围内，就不会对其进行渲染；这种技术称为视锥体剔除（Frustum Culling）
+         * ------------------------------------------------------------------------------------
+         * 默认情况下，Three.js 使用包围球（Bounding Sphere）作为几何体的默认包围体
+         * 为了获得更精确的尺寸信息，这里使用包围盒（Bounding Box）
+         * -------------------------------------------------------
+         * 对于 TextGeometry
+         * 可以通过计算包围盒并平移几何体
+         * 让文字的几何中心与世界坐标原点重合
+         */
+        try {
+          // 使用包围盒（Bounding Box）
+          textGeometry.computeBoundingBox();
+          /**
+           * 默认情况下，boundingBox 可能是 null
+           * 需要调用 computeBoundingBox() 计算
+           * ----------------------------------
+           * 由于 bevelThickness（倒角厚度）和 bevelSize（倒角尺寸）
+           * 实际的 boundingBox.min 可能小于 0
+           */
+          console.log(
+            '3d-text.html > textGeometry.boundingBox:Before',
+            JSON.parse(JSON.stringify(textGeometry.boundingBox))
+          );
+          /**
+           * textGeometry.translate 移动的是几何体的顶点，而不是包围盒本身
+           * 调用 translate() 后，Three.js 会同步更新已有的包围盒和包围球
+           * ------------------------------------------------------------
+           * 对比                geometry.translate mesh.position
+           * 移动对象                    几何体顶点 网格对象
+           * 修改顶点数据                是         否
+           * 影响几何体局部坐标          是         否
+           * 影响其他共享该几何体的 Mesh 是         否，分别设置时除外
+           * 适合文字居中                是         可以，但改变的是对象位置
+           */
+          textGeometry.translate(
+            -(textGeometry.boundingBox.max.x + textGeometry.boundingBox.min.x) /
+              2,
+            -(textGeometry.boundingBox.max.y + textGeometry.boundingBox.min.y) /
+              2,
+            -(textGeometry.boundingBox.max.z + textGeometry.boundingBox.min.z) /
+              2
+          );
+          textGeometry.computeBoundingBox();
+          console.log(
+            '3d-text.html > textGeometry.boundingBox:After',
+            JSON.parse(JSON.stringify(textGeometry.boundingBox))
+          );
+        } catch (error) {
+          /**
+           * Three.js 提供了更简洁的方法
+           * center() 会计算几何体的包围盒
+           * 并将几何体平移，使包围盒的中心位于原点
+           */
+          textMesh.geometry.center();
+        }
+      }
+      makeTextGeometryCenter();
+      gui
+        .add(textGeometryConf, 'bevelSegments')
+        .name('BevelSegments')
+        .min(0)
+        .max(20)
+        .step(1)
+        .onChange(() => {
+          textMesh.geometry.dispose();
+          textMesh.geometry = new TextGeometry('SpiciComic', textGeometryConf);
+          makeTextGeometryCenter();
+        });
+      gui
+        .add(textGeometryConf, 'curveSegments')
+        .name('CurveSegments')
+        .min(1)
+        .max(20)
+        .step(1)
+        .onChange(() => {
+          textMesh.geometry.dispose();
+          textMesh.geometry = new TextGeometry('SpiciComic', textGeometryConf);
+          makeTextGeometryCenter();
+        });
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      const clock = new THREE.Clock();
+      const tick = () => {
+        controls.update();
+        const elapsedTime = clock.getElapsedTime();
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>

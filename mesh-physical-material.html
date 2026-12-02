@@ -11,7 +11,7 @@
       import * as dat from 'https://esm.sh/dat.gui@0.7.9';
       import * as THREE from 'https://esm.sh/three@0.186.1';
       import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
-      import { RGBELoader } from 'https://esm.sh/three@0.186.1/examples/jsm/loaders/RGBELoader';
+      import { RGBELoader } from 'https://esm.sh/three@0.186.1/addons/loaders/RGBELoader';
       const gui = new dat.GUI();
       gui.width = '470';
       const canvas = document.querySelector('canvas.webgl');
@@ -363,6 +363,7 @@
       controls.enableDamping = true;
       const renderer = new THREE.WebGLRenderer({ canvas });
       renderer.setSize(cameraSize.width, cameraSize.height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       window.addEventListener('resize', () => {
         cameraSize.width = window.innerWidth;
         cameraSize.height = window.innerHeight;

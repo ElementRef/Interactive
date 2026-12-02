@@ -148,6 +148,7 @@
       controls.enableDamping = true;
       const renderer = new THREE.WebGLRenderer({ canvas });
       renderer.setSize(cameraSize.width, cameraSize.height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       window.addEventListener('resize', () => {
         cameraSize.width = window.innerWidth;
         cameraSize.height = window.innerHeight;
