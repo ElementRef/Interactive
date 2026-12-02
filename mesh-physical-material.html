@@ -45,6 +45,13 @@
          * .hdr 是一种支持高动态范围（HDR）的图像格式
          * 能够存储超过普通 LDR 图像亮度范围的数值
          * 适合表现真实环境中的明亮光源和光照差异
+         * --------------------------------------
+         * 常见的 .hdr 是 Radiance HDR 格式，采用 RGBE 编码
+         * 普通 JPG 通常使用 8-bit RGB
+         * ---------------------------
+         * https://openexr.com/en/latest
+         * https://polyhaven.com/hdris
+         * https://www.blender.org
          */
         './static/textures/environment-map/2k.hdr',
         environmentMap => {
@@ -82,7 +89,7 @@
         BackSide: THREE.BackSide
       };
       const materialParams = {
-        applyAlphaMap: true,
+        applyAlphaMap: false,
         applyAoMap: true,
         applyDisplacementMap: true,
         applyRoughnessMap: true,
@@ -94,12 +101,6 @@
        * MeshPhysicalMaterial 是 MeshStandardMaterial 的增强版
        * 在标准 PBR 材质的基础上，增加了更多高级光学效果
        * -----------------------------------------------
-       * 属性         作用
-       * clearcoat    清漆层效果，例如汽车烤漆表面
-       * sheen        绒面光泽，例如布料、天鹅绒
-       * iridescence  薄膜干涉产生的变色效果，例如肥皂泡
-       * transmission 光线透射效果，例如玻璃
-       * -----------------------------------
        * MeshPhysicalMaterial 并不是简单地在运行时
        * 继承一个已经创建好的 MeshStandardMaterial
        */
@@ -110,7 +111,7 @@
         transparent: true,
         wireframe: false
       });
-      material.alphaMap = doorAlphaTexture;
+      material.alphaMap = null;
       material.aoMap = doorAmbientOcclusionTexture;
       material.displacementMap = doorHeightTexture;
       material.displacementScale = 0.1;
@@ -120,6 +121,13 @@
       material.metalness = 0.45;
       material.normalMap = doorNormalTexture;
       material.normalScale.set(0.5, 0.5);
+      /**
+       * 属性         作用
+       * clearcoat    清漆层效果，例如汽车烤漆表面
+       * sheen        绒面光泽，例如布料、天鹅绒
+       * iridescence  薄膜干涉产生的变色效果，例如肥皂泡
+       * transmission 光线透射效果，例如玻璃
+       */
       material.clearcoat = 1;
       material.clearcoatRoughness = 0;
       material.sheen = 1;
@@ -128,8 +136,15 @@
       material.iridescence = 1;
       material.iridescenceIOR = 1;
       material.iridescenceThicknessRange = [100, 800];
-      material.ior = 1.5;
       material.transmission = 1;
+      /**
+       * ior：Index of Refraction（折射率）
+       * 表示光线从一种介质进入另一种介质时发生折射的程度
+       * ------------------------------------------------
+       * thickness：透射厚度
+       * 表示材质的厚度，用于计算透射光线在物体内部传播时的效果
+       */
+      material.ior = 1.5;
       material.thickness = 0.5;
       material.side = sides[materialParams.side];
       gui
