@@ -1,0 +1,535 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lights | Three.js Journey</title>
+  </head>
+  <body>
+    <canvas class="webgl" style="position: absolute; top: 0; left: 0"></canvas>
+    <script type="module">
+      import * as dat from 'https://esm.sh/dat.gui@0.7.9';
+      import * as THREE from 'https://esm.sh/three@0.186.1';
+      import { OrbitControls } from 'https://esm.sh/three@0.186.1/addons/controls/OrbitControls';
+      import { RectAreaLightHelper } from 'https://esm.sh/three@0.186.1/addons/helpers/RectAreaLightHelper';
+      const gui = new dat.GUI();
+      gui.width = '470';
+      const canvas = document.querySelector('canvas.webgl');
+      const lightSwitch = {
+        AmbientLight: true,
+        AmbientLightHelper: false,
+        DirectionalLight: true,
+        DirectionalLightHelper: false,
+        HemisphereLight: true,
+        HemisphereLightHelper: false,
+        PointLight: true,
+        PointLightHelper: false,
+        RectAreaLight: true,
+        RectAreaLightHelper: false,
+        SpotLight: true,
+        SpotLightHelper: false
+      };
+      const scene = new THREE.Scene();
+      /**
+       * 如果你只使用一个 AmbientLight
+       * 那么得到的效果就会与 MeshBasicMaterial 相同
+       * 因为几何体的所有面都会受到相同程度的照明
+       * ----------------------------------------
+       * 在现实生活中，当你照亮一个物体时
+       * 背对光源的那一侧不会完全变黑
+       * 因为光线会在墙壁和其他物体之间反弹
+       * ----------------------------------
+       * Three.js 出于性能方面的考虑
+       * 并不支持这种真实的光线反弹效果
+       * ------------------------------
+       * AmbientLight 和 MeshBasicMaterial 的效果相似：
+       * ---------------------------------------------
+       * - AmbientLight + MeshStandardMaterial
+       *   环境光对物体表面各处提供相同强度的光照
+       *   不考虑表面法线与光照方向的夹角
+       *   因此，单独使用环境光时
+       *   球体表面缺少明显的明暗渐变，立体感较弱
+       *   AmbientLight 仍然参与受光材质的光照计算
+       *   只是它本身不提供方向性的明暗差异
+       * ----------------------------------
+       * - MeshBasicMaterial
+       *   这种材质不参与 Three.js 的常规光照计算
+       *   即使场景中没有任何灯光
+       *   物体仍然会呈现其材质颜色
+       */
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+      // ambientLight.color = new THREE.Color(0xffffff);
+      // ambientLight.intensity = 0.5;
+      scene.add(ambientLight);
+      gui
+        .add(lightSwitch, 'AmbientLight')
+        .name('AmbientLightEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(ambientLight);
+          } else {
+            scene.remove(ambientLight);
+          }
+        });
+      gui
+        .add(ambientLight, 'intensity')
+        .name('AmbientLightIntensity')
+        .min(0)
+        .max(1)
+        .step(0.05);
+      /**
+       * DirectionalLight（平行光）会产生类似太阳光的效果
+       * 太阳距离地球非常遥远
+       * 因此到达场景中的太阳光线
+       * 可以近似看作相互平行的光线
+       * --------------------------
+       * DirectionalLight 更适合模拟太阳光
+       * 而不适合模拟灯泡、蜡烛等向周围发散的局部光源
+       * --------------------------------------------
+       * 与 PointLight（点光源）不同
+       * DirectionalLight 的光线方向
+       * 不会随着与光源距离的变化而改变
+       * 也不会因为距离增加而衰减
+       * ------------------------
+       * Three.js 中的 DirectionalLight 默认不会自动产生阴影
+       * 若要看到物体投射的阴影，还需要启用渲染器的阴影功能
+       * 并配置相关物体的阴影属性
+       */
+      const directionalLight = new THREE.DirectionalLight(0x00fffc, 0.3);
+      directionalLight.position.set(1, 0.25, 0);
+      scene.add(directionalLight);
+      gui
+        .add(lightSwitch, 'DirectionalLight')
+        .name('DirectionalLightEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(directionalLight);
+          } else {
+            scene.remove(directionalLight);
+          }
+        });
+      gui
+        .add(directionalLight, 'intensity')
+        .name('DirectionalLightIntensity')
+        .min(0)
+        .max(1)
+        .step(0.05);
+      /**
+       * HemisphereLight（半球光）与 AmbientLight（环境光）类似
+       * 但它模拟的天空光与地面反射光具有不同的颜色
+       * ------------------------------------------
+       * 朝向天空的表面会受到一种颜色的照明
+       * 而朝向地面的表面则会受到另一种颜色的照明
+       * ----------------------------------------
+       * 与 AmbientLight 不同
+       * HemisphereLight 会根据表面法线的朝向
+       * 在天空颜色和地面颜色之间进行渐变混合
+       * ------------------------------------
+       * 对比项           AmbientLight       HemisphereLight
+       * 光照颜色         单一颜色           天空色与地面色
+       * 是否考虑表面朝向 不考虑             考虑表面法线朝向
+       * 明暗渐变         不会产生方向性渐变 会产生颜色渐变
+       * 常见用途         均匀提亮暗部       模拟天空与地面的环境光照
+       */
+      const hemisphereLight = new THREE.HemisphereLight(
+        0xff0000, // 天空
+        0x0000ff, // 地面
+        0.3
+      );
+      scene.add(hemisphereLight);
+      gui
+        .add(lightSwitch, 'HemisphereLight')
+        .name('HemisphereLightEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(hemisphereLight);
+          } else {
+            scene.remove(hemisphereLight);
+          }
+        });
+      gui
+        .add(hemisphereLight, 'intensity')
+        .name('HemisphereIntensity')
+        .min(0)
+        .max(1)
+        .step(0.05);
+      /**
+       * PointLight（点光源）几乎就像一个打火机
+       * 它的光源小到可以忽略其尺寸
+       * 并且光线会向四面八方均匀地发散
+       * ------------------------------
+       * PointLight 可以理解为从一个固定位置向周围发光的理想化点光源
+       * * 光源位置固定：光线从指定位置向各个方向发散
+       * * 光照方向不同：物体表面不同朝向的部分
+       *                 会根据入射光方向产生不同的明暗效果
+       * * 距离会影响亮度：与 DirectionalLight 不同
+       *                   点光源的光照通常会随距离增加而衰减
+       * * 光源尺寸忽略不计：它不是具有真实几何尺寸的灯泡
+       *                     因此不能直接模拟灯泡本身的体积
+       */
+      const pointLight = new THREE.PointLight(
+        0xff9000, // 颜色
+        0.5, // 强度
+        /**
+         * 距离，场景中的世界单位，并不等于 0.5 米
+         * 控制光照能够影响多远的范围
+         * --------------------------
+         * distance = 0：
+         * 不设置有限的距离上限
+         * 光照会按照衰减规则持续影响更远处的物体
+         * --------------------------------------
+         * distance = 0.5：
+         * 光照会在距离光源约 0.5 个世界单位处衰减至零
+         */
+        10,
+        /**
+         * decay：光照随距离衰减的指数
+         * 在其他条件相同的情况下，decay 越高
+         * 光照强度通常会随距离增加而衰减得越快
+         */
+        2
+      );
+      pointLight.position.set(1, -0.5, 1);
+      scene.add(pointLight);
+      gui
+        .add(lightSwitch, 'PointLight')
+        .name('PointLightEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(pointLight);
+          } else {
+            scene.remove(pointLight);
+          }
+        });
+      gui
+        .add(pointLight, 'intensity')
+        .name('PointLightIntensity')
+        .min(0)
+        .max(5)
+        .step(0.05);
+      gui
+        .add(pointLight, 'distance')
+        .name('PointLightDistance')
+        .min(0)
+        .max(100)
+        .step(0.05);
+      gui
+        .add(pointLight, 'decay')
+        .name('PointLightDecay')
+        .min(0)
+        .max(5)
+        .step(0.05);
+      /**
+       * RectAreaLight（矩形区域光）
+       * 类似于摄影棚中常见的大型矩形灯具
+       * 它兼具定向光和漫射光的一些特点
+       * ------------------------------
+       * 它模拟的是具有一定面积的发光区域
+       * 而不是一个没有尺寸的点或一束平行光
+       * 常用于产品展示、室内场景和材质预览
+       * ----------------------------------
+       * RectAreaLight（矩形区域光）只能
+       * 与 MeshStandardMaterial 和 MeshPhysicalMaterial 配合使用
+       * --------------------------------------------------------
+       * MeshStandardMaterial：基于物理的标准材质（PBR），支持金属度、粗糙度等属性
+       * MeshPhysicalMaterial：在标准材质的基础上增加了清漆、透光等更高级的物理材质特性
+       * RectAreaLight 的照明计算需要与这些材质的 BRDF（双向反射分布函数）模型配合
+       * 因此不能直接用于 MeshBasicMaterial 等不支持相应光照计算的材质
+       * -------------------------------------------------------------
+       */
+      const rectAreaLight = new THREE.RectAreaLight(
+        0x4e00ff, // color
+        2, // intensity
+        1, // 矩形光源的 width
+        1 // 矩形光源的 height
+      );
+      rectAreaLight.position.set(-1.5, 0, 1.5);
+      rectAreaLight.lookAt(new THREE.Vector3());
+      scene.add(rectAreaLight);
+      gui
+        .add(lightSwitch, 'RectAreaLight')
+        .name('RectAreaLightEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(rectAreaLight);
+          } else {
+            scene.remove(rectAreaLight);
+          }
+        });
+      gui
+        .add(rectAreaLight, 'intensity')
+        .name('RectAreaLightIntensity')
+        .min(0)
+        .max(5)
+        .step(0.05);
+      gui
+        .add(rectAreaLight, 'width')
+        .name('RectAreaLightWidth')
+        .min(0)
+        .max(5)
+        .step(0.05);
+      gui
+        .add(rectAreaLight, 'height')
+        .name('RectAreaLightHeight')
+        .min(0)
+        .max(5)
+        .step(0.05);
+      /**
+       * SpotLight（聚光灯）类似于手电筒
+       * 它产生一个圆锥形的光束
+       * 光束从一个点出发
+       * 并沿着指定的方向照射
+       * --------------------
+       */
+      const spotLight = new THREE.SpotLight(
+        0x78ff00,
+        4.5,
+        10,
+        Math.PI * 0.1, // 光束的张角，即光束张开的范围
+        /**
+         * 光束边缘的半影程度，也就是边缘过渡的柔和程度
+         * penumbra 的取值范围是 0–1
+         * 值越接近 0，光束边缘越清晰
+         * 值越接近 1，边缘过渡越柔和
+         */
+        0.25, // 光束边缘的半影程度，也就是边缘过渡的柔和程度
+        1 // 光照随距离衰减的速度
+      );
+      spotLight.position.set(0, 2, 3);
+      scene.add(spotLight);
+      /**
+       * 旋转 SpotLight（聚光灯）要稍微复杂一些
+       * 如果你尝试修改 SpotLight 自身的 position
+       * 你会发现聚光灯似乎并没有移动
+       * ----------------------------
+       * SpotLight 的朝向不是直接通过旋转光源自身来控制的
+       * 而是由它的 target 决定的：
+       * - spotLight.position：决定聚光灯光源的位置
+       * - spotLight.target.position：决定聚光灯指向的位置
+       * - spotLight.target：默认是一个位于世界原点的 Object3D
+       * -----------------------------------------------------
+       * SpotLight 实例有一个名为 target 的属性
+       * 该属性是一个 Object3D 对象
+       * SpotLight 始终朝向这个 Object3D 对象
+       * ------------------------------------
+       * 若要让聚光灯朝向某个场景物体
+       * 也可以直接将该物体赋值给 spotLight.target
+       * 前提是正确处理它的世界坐标和场景层级
+       */
+      console.log('lights.html > spotLight.target:', spotLight.target);
+      spotLight.target.position.x = -0.75;
+      scene.add(spotLight.target);
+      gui
+        .add(lightSwitch, 'SpotLight')
+        .name('SpotLightEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(spotLight);
+          } else {
+            scene.remove(spotLight);
+          }
+        });
+      gui
+        .add(spotLight, 'intensity')
+        .name('SpotLightIntensity')
+        .min(0)
+        .max(5)
+        .step(0.05);
+      gui
+        .add(spotLight, 'distance')
+        .name('SpotLightDistance')
+        .min(0)
+        .max(10)
+        .step(0.05);
+      gui
+        .add(spotLight, 'angle')
+        .name('SpotLightAngle')
+        .min(0)
+        .max(Math.PI) // 超过 180 度，会消失
+        .step(Math.PI * 0.1);
+      gui
+        .add(spotLight, 'penumbra')
+        .name('SpotLightPenumbra')
+        .min(0)
+        .max(1)
+        .step(0.05);
+      gui
+        .add(spotLight, 'decay')
+        .name('SpotLightDecay')
+        .min(0)
+        .max(5)
+        .step(0.05);
+      const directionalLightHelper = new THREE.DirectionalLightHelper(
+        directionalLight,
+        0.5 // Helper 的尺寸
+      );
+      gui
+        .add(lightSwitch, 'DirectionalLightHelper')
+        .name('DirectionalLightHelperEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(directionalLightHelper);
+          } else {
+            scene.remove(directionalLightHelper);
+          }
+        });
+      const hemisphereLightHelper = new THREE.HemisphereLightHelper(
+        hemisphereLight,
+        0.5 // Helper 的尺寸
+      );
+      gui
+        .add(lightSwitch, 'HemisphereLightHelper')
+        .name('HemisphereLightHelperEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(hemisphereLightHelper);
+          } else {
+            scene.remove(hemisphereLightHelper);
+          }
+        });
+      const pointLightHelper = new THREE.PointLightHelper(
+        pointLight,
+        0.5 // Helper 的尺寸
+      );
+      gui
+        .add(lightSwitch, 'PointLightHelper')
+        .name('PointLightHelperEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(pointLightHelper);
+          } else {
+            scene.remove(pointLightHelper);
+          }
+        });
+      const rectAreaLightHelper = new RectAreaLightHelper(rectAreaLight);
+      gui
+        .add(lightSwitch, 'RectAreaLightHelper')
+        .name('RectAreaLightHelperEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(rectAreaLightHelper);
+          } else {
+            scene.remove(rectAreaLightHelper);
+          }
+        });
+      const spotLightHelper = new THREE.SpotLightHelper(spotLight);
+      gui
+        .add(lightSwitch, 'SpotLightHelper')
+        .name('SpotLightHelperEnable')
+        .onChange(value => {
+          if (value) {
+            scene.add(spotLightHelper);
+          } else {
+            scene.remove(spotLightHelper);
+          }
+        });
+      /**
+       * MeshStandardMaterial 需要光照
+       * ----------------------------
+       * 灯光可能会带来较大的性能开销
+       * GPU 需要执行大量计算，例如：
+       * - 计算光照强度及其衰减效果
+       * - 计算物体表面的朝向是否面向光源
+       * - 计算物体表面与光源之间的距离
+       * - 判断物体表面是否处于聚光灯的圆锥形照射范围内
+       * ----------------------------------------------
+       * 应尽可能减少场景中的灯光数量
+       * 并优先使用计算成本较低的灯光类
+       * ------------------------------
+       * 性能开销 灯光类型
+       *      低    AmbientLight
+       *      低    HemisphereLight
+       *      中    DirectionalLight
+       *      中    PointLight
+       *      高    RectAreaLight
+       *      高    SpotLight
+       * --------------------
+       * 一种很好的光照优化技术叫作 Baking（光照烘焙）
+       * 将光照效果预先烘焙到纹理（Texture）中
+       * 这可以通过 3D 建模软件来完成
+       * ----------------------------
+       * 一旦光照效果被烘焙，就无法再移动灯光了
+       * 因为场景中实际上已经没有参与实时计算的灯光了
+       * --------------------------------------------
+       * 传统的实时光照：
+       * 1. GPU 获取场景中的灯光信息
+       * 2. 实时计算光源与物体表面的距离、方向等
+       * 3. 根据材质和光照信息计算最终颜色
+       * 4. 每一帧都可能需要重新执行这些计算
+       * 光照烘焙则不同：
+       * 1. 在 Blender、3ds Max 等 3D 软件中设置灯光
+       * 2. 离线计算光照效果
+       * 3. 将计算结果保存为纹理，通常称为 Lightmap（光照贴图）
+       * 4. Three.js 加载 Lightmap，直接使用其中预先计算好的光照信息
+       */
+      const material = new THREE.MeshStandardMaterial({
+        flatShading: false,
+        opacity: 1,
+        transparent: true,
+        wireframe: false
+      });
+      material.roughness = 0.65;
+      material.metalness = 0.45;
+      gui.add(material, 'roughness').name('Roughness').min(0).max(1).step(0.05);
+      gui.add(material, 'metalness').name('Metalness').min(0).max(1).step(0.05);
+      material.side = THREE.DoubleSide;
+      const sphereMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 32, 32),
+        material
+      );
+      const cubeMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 0.75, 0.75),
+        material
+      );
+      const torusMesh = new THREE.Mesh(
+        new THREE.TorusGeometry(0.3, 0.2, 32, 64),
+        material
+      );
+      const planeMesh = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), material);
+      sphereMesh.position.x = -1.5;
+      torusMesh.position.x = 1.5;
+      planeMesh.position.y = -0.65;
+      planeMesh.rotation.x = -Math.PI * 0.5;
+      scene.add(sphereMesh, cubeMesh, torusMesh, planeMesh);
+      const cameraSize = {
+        width: window.innerWidth,
+        height: window.innerHeight
+      };
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        cameraSize.width / cameraSize.height,
+        1,
+        1000
+      );
+      camera.position.z = 3;
+      scene.add(camera);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true;
+      const renderer = new THREE.WebGLRenderer({ canvas });
+      renderer.setSize(cameraSize.width, cameraSize.height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      window.addEventListener('resize', () => {
+        cameraSize.width = window.innerWidth;
+        cameraSize.height = window.innerHeight;
+        camera.aspect = cameraSize.width / cameraSize.height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(cameraSize.width, cameraSize.height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+      const clock = new THREE.Clock();
+      const tick = () => {
+        controls.update();
+        const elapsedTime = clock.getElapsedTime();
+        sphereMesh.rotation.y = 0.1 * elapsedTime;
+        cubeMesh.rotation.y = 0.1 * elapsedTime;
+        torusMesh.rotation.y = 0.1 * elapsedTime;
+        sphereMesh.rotation.x = 0.15 * elapsedTime;
+        cubeMesh.rotation.x = 0.15 * elapsedTime;
+        torusMesh.rotation.x = 0.15 * elapsedTime;
+        renderer.render(scene, camera);
+        window.requestAnimationFrame(tick);
+      };
+      tick();
+    </script>
+  </body>
+</html>
